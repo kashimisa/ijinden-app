@@ -1293,11 +1293,20 @@
       @media (min-width:1024px){
         html{ font-size:17.5px; }
         .wrap{ max-width:920px; }
+        /* PC：トップ画面表示中はページ全体の地もコンテンツと同じ紺グラデーションに統一し、
+           コンテンツと外側の境目が見えないようにする（他の画面では従来の地色に戻る） */
+        body:has(#scr-mode.on){ background:linear-gradient(180deg, #070a12 0, #0d1220 340px, #131a2e 640px, #10182c 100%); }
         /* PC：トップ画面はキービジュアルだけを画面幅に合わせて大きくする（原寸1320pxを上限に中央へ広げる）。
-           ボタン類は現状でも十分大きいので、土台（.wrap）の幅は変えずボタンは大きくしない */
+           ボタン類は現状でも十分大きいので、土台（.wrap）の幅は変えずボタンは大きくしない。
+           画像の四角い縁（特に左右）はマスクでフェードさせて紺背景に溶け込ませる。
+           下端は従来どおり ::after のフェードが担い、マスクでその左右端も一緒に溶ける。
+           地色は透過にして背後の紺グラデーションをそのまま見せる */
         #scr-mode .title-hero{
           position:relative; left:50%; transform:translateX(-50%);
           width:min(96vw, 1320px); margin:0;
+          background:transparent;
+          -webkit-mask-image:linear-gradient(90deg, transparent 0, #000 110px, #000 calc(100% - 110px), transparent 100%);
+          mask-image:linear-gradient(90deg, transparent 0, #000 110px, #000 calc(100% - 110px), transparent 100%);
         }
         /* PC：トップのボタンは画面いっぱいにせず上品なサイズに収める。
            1段目＝Dive to イジンデン（単独・中央）、2段目＝軍団編成とオンライン対戦を横並びに */
@@ -1337,10 +1346,11 @@
           grid-template-areas:"band ijin haikei" "band maryoku haikei";
           align-content:start; gap:4px;
         }
+        /* CPU側は上下を反転：上＝魔力ゾーン段、下＝イジン段にして、イジン同士が中央を挟んで向き合う */
         #scr-battle .side-box.opp .side-grid{
           grid-template-columns:64px minmax(0,1fr) 88px;
           grid-template-rows:auto auto;
-          grid-template-areas:"band ijin haikei" "band maryoku haikei";
+          grid-template-areas:"band maryoku haikei" "band ijin haikei";
           align-content:start; gap:4px;
         }
         /* 左帯（両陣地とも左）：上＝山札、その下にガーディアン4枚を縦一列、CPU側はその下に墓地。
