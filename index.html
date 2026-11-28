@@ -348,6 +348,10 @@
       .mini .eq-card{ position:absolute; left:50%; bottom:3px; transform:translateX(-50%); display:flex; align-items:center; gap:3px; background:rgba(24,19,8,.92); border:1.5px solid var(--gold); border-radius:999px; padding:1px 8px 1px 2px; z-index:5; white-space:nowrap; max-width:170%; cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,.4); }
       .mini .eq-card img{ width:17px; height:24px; object-fit:cover; border-radius:3px; display:block; flex:none; }
       .mini .eq-card-name{ font-size:.54rem; font-weight:900; color:#ffe9a8; letter-spacing:.02em; overflow:hidden; text-overflow:ellipsis; }
+      /* 装備中はパワーチップを装備ピルの真上に逃がす（ピルは高さ約29px＋下3px。チップがピルに隠れてパワーが読めなくなる不具合の修正） */
+      .mini.has-eq .pow-chip{ bottom:34px; border-radius:0 6px 6px 0; }
+      /* 画像なし表示（テキスト描画）のときは、ピルがパワー行に被らないよう下に余白を確保する */
+      .mini.has-eq:not(.has-img){ padding-bottom:34px; }
       .mini.standable{ box-shadow:0 0 0 2.5px var(--gold); cursor:pointer; }
       /* 点滅・パルス禁止：対戦画面のハイライトは静止した枠線・色付けだけ（光ったり消えたりしない） */
       #scr-battle .mini, #scr-battle .hand-card, #scr-battle .side-box{ animation:none !important; transition:none !important; }
@@ -11758,6 +11762,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
             }
             if (f.equipUid && f.equipName){
               // 装備カードは魔力ゾーンではなく、このイジンに重ねて表示する（公式の置き方）
+              el.classList.add("has-eq"); // パワーチップを装備ピルの上に逃がすための印（CSS側で配置をずらす）
               const eqw = document.createElement("span"); eqw.className = "eq-card";
               const eqUrl = cardImg(f.equipName);
               if (eqUrl){ const im2 = document.createElement("img"); im2.src = eqUrl; im2.alt = ""; im2.referrerPolicy = "no-referrer"; im2.onerror = function(){ im2.style.display = "none"; }; eqw.appendChild(im2); }
