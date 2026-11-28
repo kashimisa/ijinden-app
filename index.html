@@ -254,6 +254,8 @@
       .side-top{ display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px; }
       .side-name{ font-weight:900; font-size:.88rem; display:flex; align-items:center; gap:6px; }
       .side-stats{ font-size:.68rem; color:var(--ink2); font-weight:700; text-align:right; line-height:1.5; }
+      /* 自分の配置権／召喚権（陣地ヘッダーの名前の続きに出す。PC幅でのみ表示し、スマホ幅では従来どおり手札見出しに出す） */
+      .side-rights{ display:none; }
       .zone-label{ font-size:.62rem; font-weight:900; letter-spacing:.12em; color:var(--ink2); margin:5px 0 3px; }
       .zone{ display:flex; flex-wrap:wrap; gap:6px; min-height:44px; align-items:flex-start; }
       .zone.empty::after{ content:"（なし）"; font-size:.68rem; color:var(--ink2); padding:6px 2px; }
@@ -1308,6 +1310,9 @@
           -webkit-mask-image:linear-gradient(90deg, transparent 0, #000 110px, #000 calc(100% - 110px), transparent 100%);
           mask-image:linear-gradient(90deg, transparent 0, #000 110px, #000 calc(100% - 110px), transparent 100%);
         }
+        /* PC：キービジュアルは縦を少し短くする。上部のロゴ文字は切らず、画像は上揃えで
+           表示エリアだけを縮めて下側をトリミングする（画像ファイル自体は加工しない） */
+        #scr-mode .title-hero img{ aspect-ratio:1320/600; object-fit:cover; object-position:top center; }
         /* PC：トップのボタンは画面いっぱいにせず上品なサイズに収める。
            1段目＝Dive to イジンデン（単独・中央）、2段目＝軍団編成とオンライン対戦を横並びに */
         #scr-mode .dive-btn{ width:min(520px, 82%); margin:28px auto 0; }
@@ -1481,6 +1486,17 @@
           min-height:0; padding:5px 10px; cursor:pointer; text-align:left;
         }
         #scr-battle .pc-grave-slot .pile .pt{ word-break:break-all; }
+        /* PC：各エリア（イジン段／魔力ゾーン段／ハイケイ列／左帯）の外形は、カードの有無・枚数で変えず
+           対戦開始直後の空の状態から常に一定の大きさに保つ。side-grid の2段はカード実寸比
+           （イジン段：魔力段 ≒ 10.5：7.4）に合わせた固定比率にし、ゾーン側の min-height が
+           行高を押し広げないようPCでは無効化する。収まりきらない分はエリアの内側で処理する
+           （魔力ゾーン＝横スクロール、ハイケイ列＝縦スクロール、イジン＝横に詰める従来動作） */
+        #scr-battle .side-grid{ grid-template-rows:minmax(0,1.42fr) minmax(0,1fr); align-content:stretch; }
+        #scr-battle .side-box.opp .side-grid{ grid-template-rows:minmax(0,1fr) minmax(0,1.42fr); align-content:stretch; }
+        #scr-battle .ijin-zone, #scr-battle .maryoku-zone, #scr-battle .haikei-zone{ min-height:0; }
+        #scr-battle .ijin-zone.empty, #scr-battle .maryoku-zone.empty{ min-height:0; }
+        /* PC：自分の配置権／召喚権は陣地ヘッダーの名前の続きに出す（手札見出しには出さない） */
+        #scr-battle .side-rights{ display:inline; }
         /* PC：カードが大きく印刷文字が読めるため、拡大表示と手札ポップオーバーの文字説明
            （カード名・種別／色／Lv／パワーの表記行と効果テキスト枠）は省き、画像とボタンだけにする */
         #overlay-zoom .z-name, #overlay-zoom .z-text{ display:none; }
@@ -1812,7 +1828,7 @@
         <div class="side-box" id="box-player">
           <div class="mat-bg" id="mat-player"></div>
           <div class="side-top">
-            <span class="side-name"><span class="cdot" id="my-dot"></span><span id="my-side-name">あなた</span>（<span id="my-color-name"></span>）</span>
+            <span class="side-name"><span class="cdot" id="my-dot"></span><span id="my-side-name">あなた</span>（<span id="my-color-name"></span>）<span class="side-rights" id="my-rights"></span></span>
             <span class="side-stats" id="my-stats"></span>
           </div>
           <div class="side-grid">
@@ -12107,8 +12123,12 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         // hand（今スマホを持っている人の手札だけ見える。受け渡し中は裏向き）
         const VK = S.gameMode === "2p" ? (G.viewer || G.turn) : "P";
         const VS = G[VK];
+        // PC幅では手札見出しは「○○の手札」だけにし、配置権／召喚権は自分の陣地ヘッダー（名前の続き）へ出す。
+        // スマホ幅では従来どおり手札見出しに権も出す（#my-rights はCSSで非表示）
+        const widePc = !!(window.matchMedia && window.matchMedia("(min-width:1024px)").matches);
         $("hand-label").textContent = G.handoffPending ? "手札（受け渡し中は非表示）" :
-          whoName(VK) + "の手札" + (G.turn === VK && G.mode === "main" ? "（タップで行動を選ぶ） ・ マリョク配置権 " + VS.maryokuRights + " ・ イジン召喚権 " + VS.summonRights : "");
+          whoName(VK) + "の手札" + (!widePc && G.turn === VK && G.mode === "main" ? "（タップで行動を選ぶ） ・ マリョク配置権 " + VS.maryokuRights + " ・ イジン召喚権 " + VS.summonRights : "");
+        $("my-rights").textContent = (G.turn === "P" && G.mode === "main") ? " ・ マリョク配置権 " + G.P.maryokuRights + " ・ イジン召喚権 " + G.P.summonRights : "";
         // 手札も内容が変わったときだけ作り直す（相手ターン中の再描画で点滅させない）
         const handSig = VK + "|" + (G.handoffPending ? 1 : 0) + "|" + VS.hand.map(function(h){ return h.uid; }).join(",")
           + "|" + (G.selHandUid || "") + "|" + G.mode + "|" + G.turn + "|" + G[foeKeyOf(VK)].hand.length;
