@@ -1308,27 +1308,26 @@
         #scr-battle.def-mode .hand-card.has-img{ width:60px; }
         .ds-card{ width:82px; }
         .ds-card.atk{ width:92px; }
-        /* ---------- PC対戦画面：横長バンドレイアウト（上下対面のまま、各陣地を横一列の帯にする） ----------
-           ゾーンを横一列に並べ替え、手札は下に横いっぱい。マットは帯いっぱいに広げて横長に切り取る（cover・引き伸ばしなし）。
-           カードは公式画像の本来比率（563/786）のまま、帯の高さに合わせて大きく出す（画像自体は562×786の高解像度版を使用） */
+        /* ---------- PC対戦画面：中央フィールドのゾーン並び（3カラム構成の中央。全体構成は末尾の3カラム節） ----------
+           各陣地は、左端に山札（その下に墓地）、中央に上からイジン→ガーディアン→魔力ゾーンの縦3段、右端にハイケイ。
+           CPU側は対面の鏡像：イジン同士が中央で向き合い、ハイケイは画面左・山札／墓地は画面右に来る。
+           マットはスマホ版と同じく3:2の帯を中央に等倍表示する（引き伸ばし・全面coverにしない） */
         body.in-battle .wrap{ max-width:1460px; }
         #scr-battle .side-grid{
-          grid-template-columns:80px 1.15fr 1.5fr 1.9fr 132px 80px;
-          grid-template-rows:1fr;
-          grid-template-areas:"deck maryoku guardian ijin haikei grave";
-          align-content:stretch; gap:4px;
+          grid-template-columns:64px minmax(0,1fr) 88px;
+          grid-template-rows:auto auto auto;
+          grid-template-areas:"deck ijin haikei" "deck guardian haikei" "grave maryoku haikei";
+          align-content:start; gap:4px;
         }
         #scr-battle .side-box.opp .side-grid{
-          grid-template-columns:80px 132px 1.15fr 1.5fr 1.9fr 80px;
-          grid-template-rows:1fr;
-          grid-template-areas:"grave haikei maryoku guardian ijin deck";
-          align-content:stretch; gap:4px;
+          grid-template-columns:88px minmax(0,1fr) 64px;
+          grid-template-rows:auto auto auto;
+          grid-template-areas:"haikei maryoku grave" "haikei guardian deck" "haikei ijin deck";
+          align-content:start; gap:4px;
         }
-        #scr-battle .maryoku-zone .mini + .mini{ margin-left:-30px; }
-        #scr-battle .mat-bg{ top:0; transform:none; height:100%; max-height:none; aspect-ratio:auto; }
-        #scr-battle{ --ijinW:clamp(60px, 17dvh, 168px); --guardW:clamp(44px, 10.5dvh, 108px); --marW:clamp(48px, 11.5dvh, 116px); }
-        #scr-battle.def-mode{ --ijinW:clamp(52px, 14.5dvh, 146px); --guardW:clamp(40px, 9dvh, 94px); --marW:clamp(44px, 10dvh, 100px); }
-        #scr-battle .haikei-zone .mini{ width:96px; }
+        #scr-battle{ --ijinW:clamp(52px, 10.5dvh, 118px); --guardW:clamp(38px, 6.4dvh, 70px); --marW:clamp(42px, 7.4dvh, 82px); }
+        #scr-battle.def-mode{ --ijinW:clamp(46px, 9dvh, 102px); --guardW:clamp(34px, 5.6dvh, 62px); --marW:clamp(38px, 6.4dvh, 72px); }
+        #scr-battle .haikei-zone .mini{ width:76px; }
         #scr-battle .deck-stack{ width:54px; height:70px; }
         #scr-battle .hand-card{ width:98px; }
         #scr-battle .hand-card.has-img{ width:96px; }
@@ -1354,13 +1353,13 @@
         #scr-battle .hand-card{ width:92px; }
         #scr-battle .hand-card.has-img{ width:90px; }
         #scr-battle .hand-zone .mini.back{ width:76px; }
-        /* 横長バンド：さらに広いモニターでは土台とカードをもう一段大きく */
+        /* さらに広いモニターでは土台とカードをもう一段大きく（ゾーン並びは1024px帯と共通） */
         body.in-battle .wrap{ max-width:1720px; }
-        #scr-battle .side-grid{ grid-template-columns:92px 1.15fr 1.5fr 1.9fr 152px 92px; }
-        #scr-battle .side-box.opp .side-grid{ grid-template-columns:92px 152px 1.15fr 1.5fr 1.9fr 92px; }
-        #scr-battle{ --ijinW:clamp(64px, 18.5dvh, 196px); --guardW:clamp(48px, 11.5dvh, 124px); --marW:clamp(52px, 12.5dvh, 132px); }
-        #scr-battle.def-mode{ --ijinW:clamp(56px, 16dvh, 168px); --guardW:clamp(44px, 10dvh, 108px); --marW:clamp(48px, 11dvh, 116px); }
-        #scr-battle .haikei-zone .mini{ width:110px; }
+        #scr-battle .side-grid{ grid-template-columns:76px minmax(0,1fr) 104px; }
+        #scr-battle .side-box.opp .side-grid{ grid-template-columns:104px minmax(0,1fr) 76px; }
+        #scr-battle{ --ijinW:clamp(56px, 11.5dvh, 138px); --guardW:clamp(42px, 7dvh, 82px); --marW:clamp(46px, 8dvh, 96px); }
+        #scr-battle.def-mode{ --ijinW:clamp(50px, 10dvh, 120px); --guardW:clamp(38px, 6.2dvh, 72px); --marW:clamp(42px, 7dvh, 84px); }
+        #scr-battle .haikei-zone .mini{ width:92px; }
         #scr-battle .deck-stack{ width:62px; height:80px; }
         #scr-battle .hand-card{ width:112px; }
         #scr-battle .hand-card.has-img{ width:110px; }
@@ -1371,6 +1370,66 @@
         .ds-card{ width:118px; }
         .ds-card.atk{ width:132px; }
         #scr-battle .action-panel{ max-width:1240px; }
+      }
+
+      /* ---------- PC対戦画面：3カラムレイアウト（幅1024px以上だけ。スマホ幅は従来どおり下部手札ドック） ----------
+         左カラム＝自分の手札を1行2枚で縦に並べる（画面の左端いっぱいの縦帯。増えたらカラム内スクロール）。
+         中央＝対戦フィールド（ゾーン並びは各陣地の指定どおり：左に山札＋墓地／中央にイジン→ガーディアン→魔力ゾーン／右にハイケイ）。
+         右カラム＝上部（右上半分ほど）に対戦ログを常時表示し、その下に「バトルする」「ターン終了」ボタンを置く。
+         .hand-dock は display:contents で溶かし、手札（.hand-main）とボタン（.dock-btns）を別カラムへ振り分ける。
+         コールアウト／イントロ／防御シート／アクションパネルは position:fixed なのでグリッドには参加しない */
+      .pc-log{ display:none; }
+      @media (min-width:1024px){
+        #scr-battle.on{
+          display:grid;
+          grid-template-columns:244px minmax(0,1fr) 302px;
+          grid-template-rows:auto auto minmax(0,1fr) auto auto minmax(0,1fr);
+          grid-template-areas:
+            "hand head log"
+            "hand ticker log"
+            "hand cpu log"
+            "hand def log"
+            "hand res log"
+            "hand player btns";
+          column-gap:9px; row-gap:2px;
+        }
+        #scr-battle .b-head{ grid-area:head; }
+        #scr-battle .cpu-ticker{ grid-area:ticker; }
+        #scr-battle #box-cpu{ grid-area:cpu; }
+        #scr-battle #defense-banner{ grid-area:def; }
+        #scr-battle #resolve-banner{ grid-area:res; }
+        #scr-battle #box-player{ grid-area:player; }
+        #scr-battle .hand-dock{ display:contents; }
+        /* 左カラム：手札2列グリッド */
+        #scr-battle .hand-main{
+          grid-area:hand; display:flex; flex-direction:column; min-height:0; min-width:0;
+          background:rgba(10,12,22,.55); border:1px solid rgba(199,164,90,.35); border-radius:11px; padding:6px 7px;
+        }
+        #scr-battle .hand-main .zone-label{ flex:none; line-height:1.45; margin-bottom:4px; }
+        #scr-battle .hand-zone{
+          flex:1; min-height:0; display:grid; grid-template-columns:repeat(2, minmax(0,1fr));
+          gap:6px; align-content:start; overflow-y:auto; overflow-x:hidden; padding:2px;
+        }
+        #scr-battle .hand-zone .hand-card, #scr-battle .hand-zone .hand-card.has-img,
+        #scr-battle.def-mode .hand-zone .hand-card, #scr-battle.def-mode .hand-zone .hand-card.has-img{ width:100%; }
+        #scr-battle .hand-zone .mini.back{ width:100%; flex:none; }
+        /* 右カラム上部：対戦ログを常時表示（中身は JS の fillPcLog がモーダル版と同期して描く） */
+        #scr-battle .pc-log{
+          grid-area:log; display:flex; flex-direction:column; min-height:0;
+          background:rgba(14,17,28,.94); border:1px solid rgba(199,164,90,.4); border-radius:10px; padding:8px 9px;
+        }
+        #scr-battle .pc-log-title{ flex:none; font-size:.8rem; font-weight:900; color:#ffd94d; margin-bottom:6px; }
+        #scr-battle .pc-log-list{ flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:5px; padding-right:2px; }
+        #scr-battle .pc-log-list .log-row{ background:rgba(255,255,255,.06); border:1px solid rgba(199,164,90,.25); color:#eee5cd; font-size:.76rem; }
+        #scr-battle .pc-log-list .log-empty{ color:#a9b2c9; text-align:left; padding:4px 0; }
+        /* 右カラム下部：バトル／ターン終了ボタン */
+        #scr-battle .dock-btns{
+          grid-area:btns; width:auto; display:flex; flex-direction:column; gap:7px; justify-content:flex-end; min-height:0;
+        }
+        #scr-battle .dock-btns button{ flex:none; min-height:62px; font-size:.95rem; border-radius:10px; }
+      }
+      @media (min-width:1600px){
+        #scr-battle.on{ grid-template-columns:272px minmax(0,1fr) 344px; }
       }
 </style>
   </head>
@@ -1693,6 +1752,12 @@
           <div class="ap-text hidden" id="ap-text"></div>
           <div class="ap-btns" id="ap-btns"></div>
           <div class="ap-note" id="ap-note"></div>
+        </div>
+
+        <!-- PC幅でのみ右カラム上部に常時表示する対戦ログ（スマホ幅では非表示。従来のログモーダルと併用） -->
+        <div class="pc-log" id="pc-log">
+          <div class="pc-log-title">対戦ログ</div>
+          <div class="pc-log-list" id="pc-log-list"></div>
         </div>
 
         <div class="hand-dock">
@@ -8228,6 +8293,24 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         // ログパネルが開いている時だけ一覧を描き直す（閉じている間は記録だけ内部に残す）
         const ov = $("overlay-log");
         if (ov && ov.classList.contains("on")) fillLogList();
+        fillPcLog(); // PC幅の右カラム常時表示ログも同期する（狭い幅では何もしない）
+      }
+      /* PC幅の右カラムに常時表示する対戦ログ：モーダル版（fillLogList）と同じ記録を描く */
+      function fillPcLog(){
+        const list = $("pc-log-list"); if (!list || !S.G) return;
+        if (!window.matchMedia || !window.matchMedia("(min-width:1024px)").matches) return;
+        list.innerHTML = "";
+        if (!S.G.log.length){
+          list.innerHTML = '<div class="log-empty">まだ記録がない。</div>';
+          return;
+        }
+        S.G.log.forEach(function(en){
+          const row = document.createElement("div");
+          row.className = "log-row" + (en.cls ? " lg-" + en.cls : "");
+          row.textContent = en.msg;
+          list.appendChild(row);
+        });
+        list.scrollTop = list.scrollHeight; // 最新（いちばん下）が見える位置に保つ
       }
       /* ---- 対戦ログビューア ----
          普段は閉じていて盤面に被らない。ヘッダーの「ログ」ボタン（CPU戦ではティッカーも）で開き、
