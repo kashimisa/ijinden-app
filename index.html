@@ -647,6 +647,10 @@
       .hidden{ display:none !important; }
 
       /* ---------- playmat-aligned zones ---------- */
+      /* 左帯ラッパー（山札・ガーディアン・墓地）：スマホ幅では display:contents で溶かして子を従来どおり
+         side-grid のエリア配置に参加させ、PC幅（1024px以上）でのみ帯として実体化する */
+      .band{ display:contents; }
+      .pc-grave-slot{ display:none; }
       .side-grid{ display:grid; gap:6px; grid-template-columns:54px 1fr 72px; grid-template-areas:"deck ijin haikei" "deck guardian haikei" "grave maryoku maryoku"; }
       .side-box.opp .side-grid{ grid-template-columns:72px 1fr 54px; grid-template-areas:"maryoku maryoku grave" "haikei guardian deck" "haikei ijin deck"; }
       .pile{
@@ -1289,6 +1293,20 @@
       @media (min-width:1024px){
         html{ font-size:17.5px; }
         .wrap{ max-width:920px; }
+        /* PC：トップ画面はキービジュアルだけを画面幅に合わせて大きくする（原寸1320pxを上限に中央へ広げる）。
+           ボタン類は現状でも十分大きいので、土台（.wrap）の幅は変えずボタンは大きくしない */
+        #scr-mode .title-hero{
+          position:relative; left:50%; transform:translateX(-50%);
+          width:min(96vw, 1320px); margin:0;
+        }
+        /* PC：トップのボタンは画面いっぱいにせず上品なサイズに収める。
+           1段目＝Dive to イジンデン（単独・中央）、2段目＝軍団編成とオンライン対戦を横並びに */
+        #scr-mode .dive-btn{ width:min(520px, 82%); margin:28px auto 0; }
+        #scr-mode .mode-sub-row{
+          display:flex; gap:16px; justify-content:center; align-items:flex-start;
+          max-width:816px; margin:18px auto 0;
+        }
+        #scr-mode .mode-sub-row .logo-btn{ flex:1 1 0; width:auto; max-width:400px; margin:0; }
         .db-footer .dbf-in{ max-width:896px; }
         .def-sheet{ max-width:908px; }
         #scr-battle .action-panel{ max-width:904px; }
@@ -1315,16 +1333,33 @@
         body.in-battle .wrap{ max-width:1460px; }
         #scr-battle .side-grid{
           grid-template-columns:64px minmax(0,1fr) 88px;
-          grid-template-rows:auto auto auto;
-          grid-template-areas:"deck ijin haikei" "deck guardian haikei" "grave maryoku haikei";
+          grid-template-rows:auto auto;
+          grid-template-areas:"band ijin haikei" "band maryoku haikei";
           align-content:start; gap:4px;
         }
         #scr-battle .side-box.opp .side-grid{
-          grid-template-columns:88px minmax(0,1fr) 64px;
-          grid-template-rows:auto auto auto;
-          grid-template-areas:"haikei maryoku grave" "haikei guardian deck" "haikei ijin deck";
+          grid-template-columns:64px minmax(0,1fr) 88px;
+          grid-template-rows:auto auto;
+          grid-template-areas:"band ijin haikei" "band maryoku haikei";
           align-content:start; gap:4px;
         }
+        /* 左帯（両陣地とも左）：上＝山札、その下にガーディアン4枚を縦一列、CPU側はその下に墓地。
+           自分の墓地は右カラム（対戦ログと操作ボタンの間）へ移すので、自分の帯は山札＋ガーディアンだけ。
+           中央はガーディアン段が無くなり、イジン段と魔力ゾーン段の2段だけになる */
+        #scr-battle .band{
+          grid-area:band; display:flex; flex-direction:column; gap:4px; min-height:0; min-width:0;
+        }
+        #scr-battle .band .pile{ flex:none; }
+        #scr-battle .band .deck-stack{ width:44px; height:57px; }
+        #scr-battle .band .guardian-zone{
+          flex:1 1 auto; min-height:0; flex-direction:column; flex-wrap:nowrap;
+          align-items:center; align-content:flex-start; justify-content:flex-start;
+          padding:14px 2px 4px; gap:0;
+        }
+        #scr-battle .band .guardian-zone .mini.guardian{ flex:none; }
+        #scr-battle .band .guardian-zone .mini.guardian + .mini.guardian{ margin-left:0; margin-top:-46px; }
+        /* 帯の中の墓地（CPU側）はコンパクトに：枚数だけ出し、一覧はタップで開く従来動作のまま */
+        #scr-battle .band .grave-pile .pt, #scr-battle .band .grave-pile .ptap{ display:none; }
         #scr-battle{ --ijinW:clamp(52px, 10.5dvh, 118px); --guardW:clamp(38px, 6.4dvh, 70px); --marW:clamp(42px, 7.4dvh, 82px); }
         #scr-battle.def-mode{ --ijinW:clamp(46px, 9dvh, 102px); --guardW:clamp(34px, 5.6dvh, 62px); --marW:clamp(38px, 6.4dvh, 72px); }
         #scr-battle .haikei-zone .mini{ width:76px; }
@@ -1356,7 +1391,7 @@
         /* さらに広いモニターでは土台とカードをもう一段大きく（ゾーン並びは1024px帯と共通） */
         body.in-battle .wrap{ max-width:1720px; }
         #scr-battle .side-grid{ grid-template-columns:76px minmax(0,1fr) 104px; }
-        #scr-battle .side-box.opp .side-grid{ grid-template-columns:104px minmax(0,1fr) 76px; }
+        #scr-battle .side-box.opp .side-grid{ grid-template-columns:76px minmax(0,1fr) 104px; }
         #scr-battle{ --ijinW:clamp(56px, 11.5dvh, 138px); --guardW:clamp(42px, 7dvh, 82px); --marW:clamp(46px, 8dvh, 96px); }
         #scr-battle.def-mode{ --ijinW:clamp(50px, 10dvh, 120px); --guardW:clamp(38px, 6.2dvh, 72px); --marW:clamp(42px, 7dvh, 84px); }
         #scr-battle .haikei-zone .mini{ width:92px; }
@@ -1383,13 +1418,15 @@
         #scr-battle.on{
           display:grid;
           grid-template-columns:244px minmax(0,1fr) 302px;
-          grid-template-rows:auto auto minmax(0,1fr) auto auto minmax(0,1fr);
+          grid-template-rows:auto auto minmax(0,1fr) auto auto minmax(0,1fr) auto auto;
           grid-template-areas:
             "hand head log"
             "hand ticker log"
             "hand cpu log"
             "hand def log"
             "hand res log"
+            "hand player log"
+            "hand player grave"
             "hand player btns";
           column-gap:9px; row-gap:2px;
         }
@@ -1427,6 +1464,35 @@
           grid-area:btns; width:auto; display:flex; flex-direction:column; gap:7px; justify-content:flex-end; min-height:0;
         }
         #scr-battle .dock-btns button{ flex:none; min-height:62px; font-size:.95rem; border-radius:10px; }
+        /* 右カラム：対戦ログと操作ボタンの間に自分の墓地を置く（中身のパイルは JS が左帯から移してくる） */
+        #scr-battle .pc-grave-slot{ grid-area:grave; display:flex; min-height:0; }
+        #scr-battle .pc-grave-slot .pile{
+          flex:1; flex-direction:row; align-items:center; justify-content:flex-start; gap:9px;
+          min-height:0; padding:5px 10px; cursor:pointer; text-align:left;
+        }
+        #scr-battle .pc-grave-slot .pile .pt{ word-break:break-all; }
+        /* PC：カードが大きく印刷文字が読めるため、拡大表示と手札ポップオーバーの文字説明
+           （カード名・種別／色／Lv／パワーの表記行と効果テキスト枠）は省き、画像とボタンだけにする */
+        #overlay-zoom .z-name, #overlay-zoom .z-text{ display:none; }
+        #scr-battle .action-panel .ap-name, #scr-battle .action-panel .ap-meta, #scr-battle .action-panel .ap-text{ display:none; }
+        /* PC：手札のアクションは画面下部シートではなく、クリックしたカードの隣に出すポップオーバー。
+           位置（left/top）は JS がカードの実位置から決め、画面端では内側に寄せる */
+        #scr-battle .action-panel.pop{
+          left:0; top:0; bottom:auto; transform:none;
+          width:392px; max-width:calc(100vw - 24px); max-height:calc(100dvh - 16px);
+        }
+        #scr-battle .action-panel.pop.on{ display:flex; flex-wrap:wrap; gap:10px; align-content:flex-start; }
+        #scr-battle .action-panel.pop .ap-img{ width:150px; max-width:150px; margin:0; flex:none; align-self:flex-start; }
+        #scr-battle .action-panel.pop .ap-btns{ flex:1; min-width:180px; flex-direction:column; flex-wrap:nowrap; }
+        #scr-battle .action-panel.pop .ap-btns button{ min-width:0; width:100%; }
+        #scr-battle .action-panel.pop .ap-note{ width:100%; margin-top:0; }
+        /* PC：場のイジンの現在パワー表示を大きく読みやすくする */
+        #scr-battle .ijin-zone .mini .pow-chip{ font-size:.95rem; padding:3px 8px; border-radius:0 8px 0 0; }
+        /* PC：効果発動コールアウトの説明文は表示エリアを広げ、改行は句読点の直後だけに限定する
+           （改行位置の候補は JS 側で <wbr> として句読点の後に入れる。カード名や単語の途中では割らない） */
+        #callout{ width:min(94vw,760px); }
+        #callout.big{ width:min(96vw,880px); }
+        .callout-sub{ word-break:keep-all; overflow-wrap:anywhere; }
       }
       @media (min-width:1600px){
         #scr-battle.on{ grid-template-columns:272px minmax(0,1fr) 344px; }
@@ -1445,8 +1511,10 @@
           <span class="t-sub">I J I N D E N</span>
         </div>
         <button class="logo-btn dive-btn" id="btn-mode-cpu" aria-label="ひとりで対戦（CPU戦）をはじめる"><img src="assets/btn_diveto.png" alt="Dive to イジンデン" /></button>
-        <button class="logo-btn gundan-btn" id="btn-to-gundan" aria-label="軍団編成（保存したデッキを作る・編集する）"><img src="assets/btn_gundan.png" alt="軍団編成" /></button>
-        <button class="logo-btn online-btn" id="btn-to-online" aria-label="2人対戦（オンライン）をはじめる"><img src="assets/btn_online.png" alt="オンライン対戦" /></button>
+        <div class="mode-sub-row">
+          <button class="logo-btn gundan-btn" id="btn-to-gundan" aria-label="軍団編成（保存したデッキを作る・編集する）"><img src="assets/btn_gundan.png" alt="軍団編成" /></button>
+          <button class="logo-btn online-btn" id="btn-to-online" aria-label="2人対戦（オンライン）をはじめる"><img src="assets/btn_online.png" alt="オンライン対戦" /></button>
+        </div>
         <div class="panel rules-box">
           <button type="button" class="rules-toggle" id="rules-toggle" aria-expanded="false"><span>遊び方（試作版ルール）</span><span class="rt-arrow" aria-hidden="true">▾</span></button>
           <div id="rules-body" hidden>
@@ -1671,12 +1739,14 @@
             <span class="side-stats" id="cpu-stats"></span>
           </div>
           <div class="side-grid">
-            <div class="pile deck-pile" id="cpu-deck-pile"></div>
+            <div class="band" id="cpu-band">
+              <div class="pile deck-pile" id="cpu-deck-pile"></div>
+              <div class="zone guardian-zone" id="cpu-guardian"><span class="zlabel">ガーディアン</span></div>
+              <div class="pile grave-pile" id="cpu-grave-pile"></div>
+            </div>
             <div class="zone ijin-zone" id="cpu-ijin"><span class="zlabel">イジン</span></div>
-            <div class="zone guardian-zone" id="cpu-guardian"><span class="zlabel">ガーディアン</span></div>
-            <div class="zone haikei-zone" id="cpu-haikei"><span class="zlabel">ハイケイ</span></div>
-            <div class="pile grave-pile" id="cpu-grave-pile"></div>
             <div class="zone maryoku-zone" id="cpu-maryoku"><span class="zlabel">魔力ゾーン</span></div>
+            <div class="zone haikei-zone" id="cpu-haikei"><span class="zlabel">ハイケイ</span></div>
           </div>
         </div>
 
@@ -1736,12 +1806,14 @@
             <span class="side-stats" id="my-stats"></span>
           </div>
           <div class="side-grid">
-            <div class="pile deck-pile" id="my-deck-pile"></div>
+            <div class="band" id="my-band">
+              <div class="pile deck-pile" id="my-deck-pile"></div>
+              <div class="zone guardian-zone" id="my-guardian"><span class="zlabel">ガーディアン</span></div>
+              <div class="pile grave-pile" id="my-grave-pile"></div>
+            </div>
             <div class="zone ijin-zone" id="my-ijin"><span class="zlabel">イジン</span></div>
-            <div class="zone guardian-zone" id="my-guardian"><span class="zlabel">ガーディアン</span></div>
-            <div class="zone haikei-zone" id="my-haikei"><span class="zlabel">ハイケイ</span></div>
-            <div class="pile grave-pile" id="my-grave-pile"></div>
             <div class="zone maryoku-zone" id="my-maryoku"><span class="zlabel">魔力ゾーン</span></div>
+            <div class="zone haikei-zone" id="my-haikei"><span class="zlabel">ハイケイ</span></div>
           </div>
         </div>
 
@@ -1759,6 +1831,10 @@
           <div class="pc-log-title">対戦ログ</div>
           <div class="pc-log-list" id="pc-log-list"></div>
         </div>
+
+        <!-- PC幅でのみ使う自分の墓地の置き場所（右カラム：対戦ログの下・操作ボタンの上）。
+             中身の墓地パイル要素そのものは JS（syncPcGrave）が幅に応じてここ／左帯の間で移す -->
+        <div class="pc-grave-slot" id="pc-grave-slot"></div>
 
         <div class="hand-dock">
           <div class="hand-main">
@@ -8385,7 +8461,15 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         if (im.getAttribute("src") !== CALLOUT_IMG[item.kind]) im.src = CALLOUT_IMG[item.kind];
         im.classList.remove("hidden");
         tx.textContent = "";
-        sb.textContent = item.sub || "";
+        // PC幅：説明文の改行は句読点（。、！？：」）・）の直後でのみ起こす。
+        // 句読点の後にだけ <wbr>（改行候補）を入れ、CSS の word-break:keep-all と組み合わせることで、
+        // 「」で囲まれたカード名や単語の途中では絶対に割れないようにする
+        if (window.innerWidth >= 1024 && item.sub){
+          sb.innerHTML = String(item.sub).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+            .replace(/([。、！？：」）・])/g, "$1<wbr>");
+        } else {
+          sb.textContent = item.sub || "";
+        }
         el.classList.toggle("big", !!(item.opts && item.opts.big));
         el.classList.toggle("slow", !!item.fx);
         el.classList.remove("show"); void el.offsetWidth; el.classList.add("show");
@@ -10095,6 +10179,10 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
       function showHaikeiSheet(sideKey, h){
         const G = S.G; if (!G || G.over) return;
         const c = CARD[h.name]; if (!c) return;
+        // PC幅で相手のハイケイをタップしたら、文字だけの説明シートは出さず拡大したカード画像だけ出す
+        // （自分のハイケイは従来どおり説明シート＋長屋の発動ボタン）
+        const viewerK = S.gameMode === "2p" ? (G.viewer || G.turn) : "P";
+        if (window.innerWidth >= 1024 && sideKey !== viewerK){ showZoom(h.name); return; }
         const side = G[sideKey];
         const isNagaya = h.name === "浪士集う長屋";
         let body = "";
@@ -11577,12 +11665,13 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           // ガーディアンは小さめ。数が増えたら幅を縮めてゾーン内に収める（横重なりは維持）
           if (side.guardians.length){
             const availG = gzone.clientWidth - 12;
-            if (availG > 60){
-              // PC（幅広画面）では横長バンドレイアウトぶん上限と高さ割合を引き上げて大きく見せる（帯の高さに収まる範囲で計算）
-              const wideG = window.innerWidth >= 1024;
+            const wideG = window.innerWidth >= 1024;
+            if (availG > (wideG ? 30 : 60)){
+              // PC（幅広画面）では上限と高さ割合を引き上げて大きく見せる（帯の高さに収まる範囲で計算）
               const capG = Math.max(28, Math.min(window.innerWidth >= 1600 ? 124 : wideG ? 112 : 48, Math.floor(window.innerHeight * (wideG ? ((G.mode === "defense" || G.mode === "resolvePick") ? 0.095 : 0.108) : ((G.mode === "defense" || G.mode === "resolvePick") ? 0.048 : 0.057)))));
               const nG = side.guardians.length;
-              let wg = Math.min(capG, Math.floor((availG + 10 * (nG - 1)) / nG));
+              // PCではガーディアンは左帯に縦一列なので、幅は体数で割らず帯の幅いっぱいにする
+              let wg = wideG ? Math.min(capG, availG) : Math.min(capG, Math.floor((availG + 10 * (nG - 1)) / nG));
               wg = Math.max(26, wg);
               gzone.querySelectorAll(".mini.guardian").forEach(function(el){ el.style.width = wg + "px"; });
               gzone.style.setProperty("--guardW", wg + "px");
@@ -11949,6 +12038,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
       function makeHandCard(h, VK){
         const G = S.G, c = CARD[h.name];
         const b = document.createElement("button");
+        b.dataset.uid = h.uid; // PCポップオーバーの表示位置の基準に使う
         b.className = "hand-card" + (G.selHandUid === h.uid ? " sel" : "");
         b.style.setProperty("--cc", colorHex(c.color));
         b.style.borderColor = colorHex(c.color);
@@ -11977,9 +12067,19 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         });
         return b;
       }
+      // 自分の墓地パイルの置き場所：PC幅（1024px以上）では右カラム（対戦ログと操作ボタンの間）へ、
+      // スマホ幅では従来どおり自分の左帯へ。要素そのものを移すので、タップで一覧を開く動作はそのまま効く
+      function syncPcGrave(){
+        const pile = $("my-grave-pile"), slot = $("pc-grave-slot"), band = $("my-band");
+        if (!pile || !slot || !band) return;
+        if (window.innerWidth >= 1024){ if (pile.parentNode !== slot) slot.appendChild(pile); }
+        else if (pile.parentNode !== band) band.appendChild(pile);
+      }
+      window.addEventListener("resize", function(){ if (S.G) syncPcGrave(); });
       function renderBattle(){
         if (S.G && !S.G.over){ sweepEquips("P"); sweepEquips("C"); } // 戦場を離れたイジンの装備は魔力ゾーンへ戻す
         const G = S.G; if (!G) return;
+        syncPcGrave();
         $("cpu-dot").style.background = colorHex(S.cpuColor);
         $("my-dot").style.background = colorHex(S.playerColor);
         $("cpu-color-name").textContent = S.cpuColor;
@@ -12065,12 +12165,15 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
 
       function renderActionPanel(){
         const G = S.G, panel = $("action-panel");
-        if (!G || G.mode !== "main" || !isHuman(G.turn) || (S.gameMode === "2p" && G.viewer !== G.turn) || (S.gameMode === "online" && G.turn !== "P") || !G.selHandUid){ panel.classList.remove("on"); return; }
+        function hidePanel(){ panel.classList.remove("on"); panel.classList.remove("pop"); panel.style.left = ""; panel.style.top = ""; }
+        if (!G || G.mode !== "main" || !isHuman(G.turn) || (S.gameMode === "2p" && G.viewer !== G.turn) || (S.gameMode === "online" && G.turn !== "P") || !G.selHandUid){ hidePanel(); return; }
         const P = G[G.turn];
         const h = P.hand.find(function(x){ return x.uid === G.selHandUid; });
-        if (!h){ panel.classList.remove("on"); return; }
+        if (!h){ hidePanel(); return; }
         const c = CARD[h.name];
         panel.classList.add("on");
+        if (window.innerWidth >= 1024) panel.classList.add("pop");
+        else { panel.classList.remove("pop"); panel.style.left = ""; panel.style.top = ""; }
         $("ap-name").textContent = h.name;
         $("ap-meta").textContent = classOf(c) + " ・ " + c.color + "色 ・ " + (c.name === "テーブルターニング" ? "実効Lv" + G[foeKeyOf(G.turn)].hand.length + "（相手の手札枚数）" : "Lv" + c.level) + (c.type === "I" ? " ・ パワー " + c.power : "") + (c.trait ? " ・ 特性：" + c.trait : "");
         const apImg = $("ap-img");
@@ -12115,6 +12218,20 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         close.textContent = "閉じる";
         close.addEventListener("click", function(){ G.selHandUid = null; renderBattle(); });
         btns.appendChild(close);
+        // PC幅：中身が揃ったところで、クリックした手札カードの隣にポップオーバーを配置する。
+        // 右や下にはみ出す場合は画面内に収まるよう位置を寄せる（下の方のカードでは上に開く）
+        if (window.innerWidth >= 1024 && panel.classList.contains("pop")){
+          const anchor = document.querySelector('#my-hand .hand-card[data-uid="' + h.uid + '"]');
+          if (anchor){
+            const r = anchor.getBoundingClientRect();
+            const pw = panel.offsetWidth, ph = panel.offsetHeight;
+            let left = r.right + 10, top = r.top;
+            if (left + pw > window.innerWidth - 8) left = Math.max(8, window.innerWidth - 8 - pw);
+            if (top + ph > window.innerHeight - 8) top = Math.max(8, window.innerHeight - 8 - ph);
+            panel.style.left = left + "px";
+            panel.style.top = top + "px";
+          }
+        }
       }
 
       $("btn-battle").addEventListener("click", async function(){
