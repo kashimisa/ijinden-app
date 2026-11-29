@@ -11744,6 +11744,16 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
               C.maryoku.pop();
               if (!enables) idx = -1;
             }
+            // 達人（ブログ研究：やた「赤紫離宮」）：「不必要なマリョク配置をしない」が上級者の定石。
+            // 自分の場に森閑たる離宮があるときは、場のカードが墓地に置かれるたび自分の手札を
+            // 捨てることになるため、捨て札として温存できる札を安易に置かない。
+            // この配置で今ターン開ける札が1枚も増えないなら、配置権が残っていても置かない。
+            if (idx >= 0 && S.cpuLevel === "master" && C.haikei.some(function(h){ return h.name === "森閑たる離宮" && !h.faceDown; })){
+              C.maryoku.push({ uid: -1, name: C.hand[idx].name, faceUp: true });
+              const unlocks = C.hand.some(function(h, i){ return i !== idx && canUseCard(C, CARD[h.name]).ok; });
+              C.maryoku.pop();
+              if (!unlocks) break;
+            }
           }
           if (idx < 0) {
             // レベル確保が必要か：色条件は満たしていて、レベルが足りないカードがあるか。
@@ -11766,17 +11776,28 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
             // 達人：届く見込みのカードが手札に無くても、序盤（魔力レベル5未満）で手札に
             // 余裕があれば配置権を捨てずに裏向きで置き、将来のドローに備えてレベルを積む
             // （強い人の原則：マリョク配置権は基本的に毎ターン使う）。
-            if (!needMore && S.cpuLevel === "master" && miNow.levelSum < 5 && C.hand.length >= 4) needMore = true;
+            // ただし自分の場に離宮があるときは手札を捨て札として残す方が価値が高いので積み増ししない
+            if (!needMore && S.cpuLevel === "master" && miNow.levelSum < 5 && C.hand.length >= 4 && !C.haikei.some(function(h){ return h.name === "森閑たる離宮" && !h.faceDown; })) needMore = true;
             const noviceWaste = S.cpuLevel === "novice" && Math.random() < 0.2; // 見習い：不要な裏向き配置をすることがある
             if (needMore || noviceWaste){
               idx = -1;
               if (S.cpuLevel === "master"){
-                // 達人：裏向きに回すのはまず余っている同名カード（手札の重複）から
+                // 達人：裏向きに回すのはまず余っている同名カード（手札の重複）から。
+                // ただし冥府発動を持つマホウは裏マリョクにすると後で撃てなくなるので温存し（ハセの裏マリョク管理）、
+                // 今ターン置けるハイケイもコストに回さない
+                const fodderOk = function(h){
+                  const cc = CARD[h.name];
+                  if (isMaryokuCard(cc)) return false;
+                  if (cc.lk === "meifu" || legacyKind(h.name) === "meifu") return false;
+                  if (isHaikeiCard(cc) && canUseCard(C, cc).ok) return false;
+                  return true;
+                };
                 const cnt = {};
                 C.hand.forEach(function(h){ cnt[h.name] = (cnt[h.name] || 0) + 1; });
-                idx = C.hand.findIndex(function(h){ return cnt[h.name] > 1 && !isMaryokuCard(CARD[h.name]); });
+                idx = C.hand.findIndex(function(h){ return cnt[h.name] > 1 && fodderOk(h); });
+                if (idx < 0) idx = C.hand.findIndex(function(h){ return CARD[h.name].type === "S" && fodderOk(h); });
               }
-              if (idx < 0) idx = C.hand.findIndex(function(h){ return CARD[h.name].type === "S" && !isHaikeiCard(CARD[h.name]) && !isMaryokuCard(CARD[h.name]); });
+              if (idx < 0) idx = C.hand.findIndex(function(h){ return CARD[h.name].type === "S" && !isHaikeiCard(CARD[h.name]) && !isMaryokuCard(CARD[h.name]) && !(S.cpuLevel === "master" && (CARD[h.name].lk === "meifu" || legacyKind(h.name) === "meifu")); });
               if (idx < 0){
                 let best = -1, bestPow = Infinity;
                 C.hand.forEach(function(h, i){ const c = CARD[h.name]; if (c.type === "I" && c.power < bestPow){ bestPow = c.power; best = i; } });
@@ -11815,6 +11836,17 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         for (const h of C.hand.slice()){
           const c = CARD[h.name];
           if (isHaikeiCard(c) && canUseCard(C, c).ok && !socratesBlocked("C")){
+            if (S.cpuLevel === "master"){
+              // 達人（ブログ研究：ゼンロス／やた）：ハイケイはコストが掛からないので出しがちだが、
+              // 必要分だけ置き、余分は手札に「がめる」（張り直し・捨て札・魔力コスト用）
+              const foeStowe = G.P.field.some(function(f){ return f.name === "ハリエット・ビーチャー・ストウ" && !f.faceDown; });
+              // 執筆：相手にストウがいる間、ハイケイを置くたび相手が1ドローし自軍はそのターン戦えない
+              if (foeStowe && h.name !== "森閑たる離宮" && h.name !== "円形闘技場") continue;
+              // 同名2枚目は温存（巨大古墳だけは1つにつき配置権+1なので重ねる意味がある）
+              if (h.name !== "巨大古墳" && C.haikei.some(function(x){ return x.name === h.name; })) continue;
+              // 離宮：相手の手札を削れない局面で、自分の手札まで枯らす置き方はしない
+              if (h.name === "森閑たる離宮" && G.P.hand.length <= 1 && C.hand.length <= 2) continue;
+            }
             C.hand = C.hand.filter(function(x){ return x.uid !== h.uid; });
             C.haikei.push({ uid: h.uid, name: h.name, placedTurnSeq: G.turnSeq });
             noteSpellHaiUse("C");
@@ -11848,17 +11880,28 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
             // 達人：パワーの大きさだけでなく、出した瞬間に相手の場を崩せるか（召喚時除去）と、
             // そのまま攻撃に回れるか（即応）も評価して出す順番を決める（強い人の「除去って殴る」順序）
             let bestScore = -Infinity;
+            const foeEngine = G.P.field.some(function(f){ return ["鑑真", "ハリエット・ビーチャー・ストウ", "行基", "ピョートル大帝"].indexOf(f.name) >= 0; });
             usable.forEach(function(u){
               let sc = effPower("C", u.h);
               const cc = CARD[u.h.name];
-              if (G.P.field.length && cc.text && cc.text.indexOf("戦場に置かれたとき") >= 0 && cc.text.indexOf("破壊") >= 0) sc += 1200; // 北条政子・源頼朝などの召喚時除去
+              if (G.P.field.length && cc.text && cc.text.indexOf("戦場に置かれたとき") >= 0 && cc.text.indexOf("破壊") >= 0) sc += foeEngine ? 2200 : 1200; // 北条政子・源頼朝などの召喚時除去。相手のエンジン（鑑真・ストウ等）は最優先で潰す（ハセ）
               if (hasKwEff("C", u.h, "即応")) sc += 600; // 出したターンから圧をかけられる
+              if (["鑑真", "ハリエット・ビーチャー・ストウ", "行基", "ピョートル大帝"].indexOf(u.h.name) >= 0) sc += 800; // 自分のエンジン系は早出しが価値になる
               if (sc > bestScore){ bestScore = sc; cand = u.h; candFree = u.fr; }
             });
           } else {
             usable.forEach(function(u){ if (!cand || effPower("C", u.h) > effPower("C", cand)){ cand = u.h; candFree = u.fr; } });
           }
           if (!cand) break;
+          // 達人（ブログ研究：やた）：除去イジンは有限リソースなので「役割を果たせる時に出す」。
+          // 対象がおらず、出せるのがその除去イジンだけで、盤面でも負けていないなら召喚権ごと温存する。
+          // 逆に盤面で負けているときは毎ターン召喚を途切れさせない方を優先し、温存しない（藤山の検証）
+          if (S.cpuLevel === "master" && !candFree){
+            const ccH = CARD[cand.name];
+            const isRemoval = !!(ccH.text && ccH.text.indexOf("戦場に置かれたとき") >= 0 && ccH.text.indexOf("破壊") >= 0);
+            const hasOther = usable.some(function(u){ return u.h.uid !== cand.uid; });
+            if (isRemoval && !G.P.field.length && !hasOther && C.field.length >= G.P.field.length && effPower("C", cand) < 3000) break;
+          }
           C.hand = C.hand.filter(function(h){ return h.uid !== cand.uid; });
           const ni = { uid: cand.uid, name: cand.name, sleeping: false, summonedTurn: G.round };
           C.field.push(ni);
@@ -11885,6 +11928,22 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           if (!f2m || !f2m.mahou) continue;
           if (!canUseCard(C, c).ok || mahouPayableCount("C") < mahouCostOf("C", c)) continue; // ルター：裏向きはコストにできない
           if (f2m.cpuUse && !f2m.cpuUse("C", h) && !(S.cpuLevel === "novice" && Math.random() < 0.4)) continue; // 見習い：たまに無駄なタイミングで使う
+          if (S.cpuLevel === "master" && (CARD[h.name].text || "").indexOf("ドロー") >= 0){
+            // 達人（ブログ研究：ゼンロス）：コスト付きドローは吟味してから撃つ。
+            // 手札が溢れているときは撃たず、コストで魔力レベルが落ちて手札のキーイジン
+            // （レベル5以上）が出せなくなる撃ち方もしない（「あえて使わない」判断）
+            if (C.hand.length >= 7) continue;
+            const costD = mahouCostOf("C", c);
+            if (costD > 0){
+              const keyNeed = Math.max.apply(null, C.hand.filter(function(x){ return x.uid !== h.uid && CARD[x.name].type === "I" && CARD[x.name].level >= 5; }).map(function(x){ return CARD[x.name].level; }).concat([0]));
+              if (keyNeed > 0){
+                const paySorted = C.maryoku.slice().sort(function(a, b){ if (a.faceUp !== b.faceUp) return a.faceUp ? 1 : -1; return CARD[a.name].level - CARD[b.name].level; });
+                let drop = 0;
+                paySorted.slice(0, costD).forEach(function(m){ drop += m.faceUp ? CARD[m.name].level : 1; });
+                if (manaInfo(C).levelSum - drop < keyNeed) continue;
+              }
+            }
+          }
           let cost = mahouCostOf("C", c);
           // 千利休：CPUは手札が多いときだけ、手札を墓地に置いて魔力コストを減らす
           if (cost > 0 && C.field.some(function(f){ return f.name === "千利休" && !f.faceDown; }) && C.hand.length >= 6 && !abilitiesBlocked()){
@@ -12312,13 +12371,19 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
       }
 
 
-      // 達人のブロック割り当て：強いアタッカーから処理し、勝てる最小コストの組み合わせを探す（ガーディアンを温存）
+      // 達人のブロック割り当て（ブログ研究：藤山「イジンデンのメモ」ほか）
+      //   ・原則はガーディアンで受ける。イジンで受けるのは「受けたイジンが生き残って
+      //     アタッカーを倒せる」ときだけ（チャンプブロック＝死ぬイジンで受けるのは盤面を弱くするだけ）
+      //   ・相打ちになるイジンは、ガーディアンが無いときの最後の手段
+      //   ・複数ブロックで倒しに行くのは、処理後も自軍が場の最高パワーを握れる場合だけ。
+      //     最高パワーを相手に残したまま複数体を失う受け方はしない
       function cpuAssignBlockersMaster(attackers){
         const G = S.G, C = G.C;
         const assign = new Map();
         const usedIjin = new Set(), usedGuard = new Set();
         const standing = C.field.filter(function(f){ return canBlockIjin("C", f); });
         const sortedAtk = attackers.slice().sort(function(a, b){ return effPower("P", b) - effPower("P", a); });
+        const foeTopPow = G.P.field.reduce(function(s, f){ return Math.max(s, effPower("P", f)); }, 0);
         function freeIjin(){ return standing.filter(function(f){ return !usedIjin.has(f.uid); }).sort(function(a, b){ return blkPower("C", a) - blkPower("C", b); }); }
         function takeGuard(bs, atk){
           const g = C.guardians.find(function(x){ return !usedGuard.has(x.uid) && !x.sleeping && guardianCanBlock("C", atk); });
@@ -12333,15 +12398,19 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           let sum = 0;
           const free = freeIjin();
           const win = free.find(function(f){ return blkPower("C", f) > aPow; });
-          const tie = free.find(function(f){ return blkPower("C", f) === aPow; });
           if (win){ takeIjin(bs, win); sum = blkPower("C", win); }
-          else if (tie){ takeIjin(bs, tie); sum = blkPower("C", tie); }
-          else if (need <= 2){
-            // 2体の合計で勝てる一番安いペア
+          else {
+            // 2体の合計で勝てる一番安いペア（ただし処理後も自軍が最高パワーを握れる場合だけ）
             let pair = null, pairSum = Infinity;
-            for (let i = 0; i < free.length; i++) for (let j = i + 1; j < free.length; j++){
-              const s = blkPower("C", free[i]) + blkPower("C", free[j]);
-              if (s >= aPow && s < pairSum){ pairSum = s; pair = [free[i], free[j]]; }
+            if (need <= 2){
+              for (let i = 0; i < free.length; i++) for (let j = i + 1; j < free.length; j++){
+                const s = blkPower("C", free[i]) + blkPower("C", free[j]);
+                if (s >= aPow && s < pairSum){ pairSum = s; pair = [free[i], free[j]]; }
+              }
+              if (pair){
+                const restTop = standing.filter(function(f){ return pair.indexOf(f) < 0 && !usedIjin.has(f.uid); }).reduce(function(s2, f){ return Math.max(s2, blkPower("C", f)); }, 0);
+                if (restTop < foeTopPow) pair = null; // 最高パワーを相手に残す複数ブロックはしない
+              }
             }
             if (pair){ pair.forEach(function(f){ takeIjin(bs, f); }); sum = pairSum; }
           }
@@ -12360,18 +12429,11 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
               showCallout("stand", "『" + sNi.name + "』");
             }
           }
-          // 必要体数まで埋める：合計が届いていない間は安いイジン、届いたらガーディアンで温存
+          // 必要体数を埋める：原則ガーディアンで受ける（勝てる受けは上の分岐で済んでいる）。
+          // イジンを差し出すのはガーディアンが無い／使えないときだけにし、出しても最弱から
           while (bs.length < need){
-            const f0 = freeIjin()[0];
-            // 【受けの改善】どうやっても勝てない攻撃（単体でも合計でも届かない）に、
-            // パワーのあるイジンを差し出すとイジンだけが死んで丸損になる。
-            // その場合はガーディアンを先に切って、イジンを次のターンの攻撃・受けに残す
-            if (f0 && !bs.length && sum < aPow && blkPower("C", f0) >= 2000){
-              const totalPow = freeIjin().reduce(function(s, f){ return s + blkPower("C", f); }, 0);
-              if (totalPow < aPow && takeGuard(bs, atk)) continue;
-            }
-            if (f0 && sum < aPow){ takeIjin(bs, f0); sum += blkPower("C", f0); continue; }
             if (takeGuard(bs, atk)) continue;
+            const f0 = freeIjin()[0];
             if (f0){ takeIjin(bs, f0); sum += blkPower("C", f0); continue; }
             break;
           }
@@ -12431,12 +12493,25 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
            旧方式と同じ「攻めない達人」に逆戻りしてしまうための補正。 */
         const GUARD_VALUE = 2000;
         function ijinVal(pow){ return pow * 0.5 + 2000; }
+        // 遺業ペナルティ（ブログ研究：ハセ／ゼンロス）：リーサルでないアタックで相手のカードを
+        // 破壊すると、相手の遺業（ドロー／魔力化／冥府発動など）が相手にリソースを返す。
+        // その期待利得ぶん、破壊の価値を割り引いて損得を計算する。
+        // 森閑たる離宮が場にある間は冥府発動以外の遺業は発動しないので割り引きも消える
+        const rikyuActive = ["P", "C"].some(function(k){ return G[k].haikei.some(function(h){ return h.name === "森閑たる離宮" && !h.faceDown; }); });
+        function legacyVal(name){
+          const kind = legacyKind(name) || (CARD[name] && CARD[name].lk) || null;
+          if (rikyuActive) return kind === "meifu" ? 1200 : 0;
+          if (!kind) return (CARD[name] && CARD[name].legacyText) ? 800 : 0;
+          return ({ draw: 1500, maryokuka: 1200, fukugen: 1200, meifu: 1800, kodama: 2000, hankon: 2000, soshin: 1800, tefuda: 1000, hand: 1000, deckUD: 600 })[kind] || 1000;
+        }
+        // ガーディアンの中身は相手のものは非公開なので、遺業の期待値として一律に割り引く
+        const GUARD_LEGACY = rikyuActive ? 0 : 400;
         // 防御側の最適割り当てを再現し、{ cpuLoss, foeLoss }（上の物差し換算）を返す
         function simulate(list){
-          const pool = blockIjin.map(function(f){ return { uid: f.uid, pow: blkPower("P", f), used: false }; });
+          const pool = blockIjin.map(function(f){ return { uid: f.uid, name: f.name, pow: blkPower("P", f), used: false }; });
           let guards = P.guardians.filter(function(g){ return !g.sleeping; }).length;
           const guardUid = guards ? P.guardians.find(function(g){ return !g.sleeping; }).uid : -1;
-          let cpuLoss = 0, foeLoss = 0;
+          let cpuLoss = 0, foeLoss = 0, foeIjinDead = 0, foeGuardDead = 0;
           const sorted = list.slice().sort(function(a, b){ return effPower("C", b) - effPower("C", a); });
           for (const atk of sorted){
             const aPow = effPower("C", atk);
@@ -12446,21 +12521,21 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
             // 防御側の選択肢を「相手の損（foeLoss）−自分の得（cpuLoss）」が小さい順に評価する
             const options = [];
             const over = usable.filter(function(b){ return b.pow > aPow; }).sort(function(a, b){ return a.pow - b.pow; })[0];
-            if (over) options.push({ foe: 0, cpu: ijinVal(aPow), use: [over] });
+            if (over) options.push({ foe: 0, cpu: ijinVal(aPow), use: [over], ik: 0, gk: 0 });
             const tie = usable.find(function(b){ return b.pow === aPow; });
-            if (tie) options.push({ foe: ijinVal(aPow), cpu: ijinVal(aPow), use: [tie] });
+            if (tie) options.push({ foe: ijinVal(aPow) - legacyVal(tie.name), cpu: ijinVal(aPow), use: [tie], ik: 1, gk: 0 });
             // 複数体の合計で倒す（使ったブロッカーは全員破壊される）
             {
               const weak = usable.filter(function(b){ return b.pow < aPow; }).sort(function(a, b){ return a.pow - b.pow; });
               let sum = 0; const grp = [];
               for (const b of weak){ grp.push(b); sum += b.pow; if (sum >= aPow) break; }
-              if (grp.length > 1 && sum >= aPow) options.push({ foe: grp.reduce(function(s, b){ return s + ijinVal(b.pow); }, 0), cpu: ijinVal(aPow), use: grp });
+              if (grp.length > 1 && sum >= aPow) options.push({ foe: grp.reduce(function(s, b){ return s + ijinVal(b.pow) - legacyVal(b.name); }, 0), cpu: ijinVal(aPow), use: grp, ik: grp.length, gk: 0 });
             }
-            if (canGuard) options.push({ foe: GUARD_VALUE * need, cpu: 0, use: [], guards: need });
+            if (canGuard) options.push({ foe: (GUARD_VALUE - GUARD_LEGACY) * need, cpu: 0, use: [], guards: need, ik: 0, gk: need });
             // 最弱のブロッカーを差し出す（ブロッカーは死ぬがアタッカーは残る）
             {
               const weakAll = usable.slice().sort(function(a, b){ return a.pow - b.pow; });
-              if (weakAll.length){ const grp = weakAll.slice(0, need); options.push({ foe: grp.reduce(function(s, b){ return s + ijinVal(b.pow); }, 0), cpu: 0, use: grp }); }
+              if (weakAll.length){ const grp = weakAll.slice(0, need); options.push({ foe: grp.reduce(function(s, b){ return s + ijinVal(b.pow) - legacyVal(b.name); }, 0), cpu: 0, use: grp, ik: grp.length, gk: 0 }); }
             }
             if (!options.length) continue; // この攻撃は止められない（リーサル側の判定で処理済みのはず）
             options.sort(function(a, b){ return (a.foe - a.cpu) - (b.foe - b.cpu) || a.foe - b.foe; });
@@ -12469,15 +12544,15 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
             let assigned = op.use.length + (op.guards || 0);
             op.use.forEach(function(b){ b.used = true; });
             if (op.guards) guards -= op.guards;
-            foeLoss += op.foe; cpuLoss += op.cpu;
+            foeLoss += op.foe; cpuLoss += op.cpu; foeIjinDead += op.ik || 0; foeGuardDead += op.gk || 0;
             while (assigned < need){
-              if (canGuard && guards > 0){ guards--; foeLoss += GUARD_VALUE; assigned++; continue; }
+              if (canGuard && guards > 0){ guards--; foeLoss += GUARD_VALUE - GUARD_LEGACY; foeGuardDead++; assigned++; continue; }
               const rest = pool.filter(function(b){ return !b.used && usable.indexOf(b) >= 0; }).sort(function(a, b){ return a.pow - b.pow; })[0];
-              if (rest){ rest.used = true; foeLoss += ijinVal(rest.pow); assigned++; continue; }
+              if (rest){ rest.used = true; foeLoss += ijinVal(rest.pow) - legacyVal(rest.name); foeIjinDead++; assigned++; continue; }
               break;
             }
           }
-          return { cpuLoss: cpuLoss, foeLoss: foeLoss };
+          return { cpuLoss: cpuLoss, foeLoss: foeLoss, ijinDead: foeIjinDead, guardDead: foeGuardDead };
         }
         /* 攻撃セットは「強い順の先頭 k 体」を候補として全体で評価し、最も得なセットを採る。
            1体ずつ増分で判断すると、先頭の1体が最強ブロッカーに止められて割に合わず、
@@ -12485,14 +12560,28 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
            捨ててしまうため、必ずセット単位で見る。 */
         let chosen = [];
         {
-          // 損得ゼロでも、相手のガーディアンやブロッカーを実際に削れる交換は採用する
-          // （何もしないと相手のリソースは永遠に減らない）。純損のセットだけを避ける
-          let bestNet = 0, bestFoe = 0;
+          // 役割切替（ブログ研究：やた「今、自分はビートダウンかコントロールか」）：
+          // 盤面の数（イジン＋ガーディアン）でリードしている時はコントロール＝交換を避けて
+          // はっきり得な攻撃だけを通し、リードされている時はビートダウン＝多少損な交換でも
+          // 盤面を取り返しに行く。±0前後のときは従来どおり「純損だけ避ける」
+          const boardDiff = (C.field.length + C.guardians.length) - (P.field.length + P.guardians.length);
+          // 積極化の例外（ハセ）：遺業を封じる離宮がある／円形闘技場・蝦夷共和国で一気に詰める／
+          // 相手が円形系で序盤からガーディアンを削る必要がある、のいずれかでは基準を緩める
+          const aggressive = rikyuActive
+            || C.haikei.some(function(h){ return (h.name === "円形闘技場" || h.name === "蝦夷共和国") && !h.faceDown; })
+            || P.haikei.some(function(h){ return h.name === "円形闘技場" && !h.faceDown; });
+          const minNet = aggressive ? 0 : (boardDiff >= 2 ? 800 : (boardDiff <= -2 ? -800 : 0));
+          let bestNet = -Infinity, bestFoe = 0;
           const ordered = cands.slice().sort(function(a, b){ return effPower("C", b) - effPower("C", a); });
           for (let k = 1; k <= ordered.length; k++){
             const set = ordered.slice(0, k);
             const r = simulate(set);
             const net = r.foeLoss - r.cpuLoss;
+            if (net < minNet || r.foeLoss <= 0) continue;
+            // チップアタック抑制（藤山／ハセ）：イジンを倒せずガーディアンを削るだけの
+            // 攻撃は、削っても相手のガーディアンが2枚以上残るうちは意味が薄く遺業の利得まで渡す。
+            // 0〜1枚まで削り切れる攻撃と、積極化の条件があるときは例外にする
+            if (!aggressive && r.ijinDead === 0 && r.guardDead > 0 && P.guardians.length - r.guardDead >= 2) continue;
             if (net > bestNet || (net === bestNet && r.foeLoss > bestFoe)){ bestNet = net; bestFoe = r.foeLoss; chosen = set; }
           }
         }
@@ -13003,6 +13092,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           C.field.forEach(function(f){ if (f.sleeping && !f.faceDown && effPower("C", f) >= 1 && (f.summonedTurn < G.round || hasKwEff("C", f, "即応")) && !attackers.some(function(a){ return a.uid === f.uid; })) attackers.push(f); });
         }
         if (!attackers.length) return false;
+        if (S.cpuLevel === "master"){ attackers = masterPickAttackers(attackers); if (!attackers.length) return false; } // 追加バトルでも達人の攻撃原則で選ぶ
         attackers.forEach(function(f){ f.sleeping = true; });
         await greenSleepCheck();
         G.declaredAttackers = attackers.length;
