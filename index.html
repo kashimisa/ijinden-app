@@ -8282,6 +8282,50 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           updated: Date.now()
         }]);
       })();
+      /* 「今持ってる紫青デッキ」の自動登録：上の紫デッキと違い、こちらは保存デッキが
+         すでにある端末でも1回だけ追加される必要があるため、専用フラグキーで管理する。
+         フラグが無い場合だけ、同名デッキが無ければ追加し、フラグを立てる。
+         フラグが立った後は（利用者がこのデッキを削除しても）二度と自動追加しない。 */
+      const SEED_PB_FLAG_KEY = "ijinden_seed_pb_deck_v1";
+      (function seedRealPurpleBlueDeck(){
+        let flag = null;
+        try { flag = localStorage.getItem(SEED_PB_FLAG_KEY); } catch(e){ return; }
+        if (flag !== null) return;
+        const list = loadMyDecks();
+        if (!list.some(function(d){ return d.name === "今持ってる紫青デッキ"; })){
+          list.push({
+            id: "d" + Date.now().toString(36) + Math.floor(Math.random()*1000),
+            name: "今持ってる紫青デッキ",
+            color: "紫",
+            colors: ["紫", "青"],
+            cards: {
+              "岡田以蔵": 4,
+              "クララ・バートン": 2,
+              "マリ・キュリー": 2,
+              "トマス・モア": 2,
+              "李成桂": 2,
+              "ニッコロ・マキャヴェッリ": 2,
+              "衛青": 1,
+              "チンギス・ハン": 1,
+              "スピリットアウェイ": 2,
+              "ストーム": 2,
+              "コーザリティ": 1,
+              "リザレクション": 1,
+              "浪士集う長屋": 4,
+              "阿頼耶識": 2,
+              "黄金時代": 1,
+              "ブラックブレイド": 3,
+              "ウォーターポット": 3,
+              "パープルオーブ": 2,
+              "ヒエロスガモス": 3,
+              "ブルーオーブ": 1
+            },
+            updated: Date.now()
+          });
+          storeMyDecks(list);
+        }
+        try { localStorage.setItem(SEED_PB_FLAG_KEY, "1"); } catch(e){}
+      })();
       function deckCountsTotal(cards){ return Object.values(cards || {}).reduce(function(a,b){ return a + (b|0); }, 0); }
       function deckCountsToNames(cards){
         const names = [];
