@@ -37,7 +37,7 @@
       *{ box-sizing:border-box; }
       html,body{ margin:0; padding:0; overscroll-behavior:none; overscroll-behavior-y:none; }
       /* 内部スクロール要素の端でジェスチャーがページ側へ連鎖して「引っ張って更新」にならないようにする */
-      .log-full, .grave-list, .fx-opts, .haikei-zone, .maryoku-zone, .ds-blk-scroll, .zoom-card{ overscroll-behavior:contain; }
+      .log-full, .grave-list, .fx-opts, .haikei-zone, .maryoku-zone, .ds-blk-scroll, .zoom-card, .ijin-zone{ overscroll-behavior:contain; }
       body{
         font-family:"Zen Kaku Gothic New", system-ui, -apple-system, "Hiragino Kaku Gothic ProN", sans-serif;
         background:var(--bg); color:var(--ink);
@@ -672,7 +672,7 @@
       .pile .pn{ font-size:1.05rem; color:var(--ink); }
       .pile .pt{ font-size:.52rem; line-height:1.3; word-break:break-all; max-width:100%; }
       .deck-pile{ grid-area:deck; } .grave-pile{ grid-area:grave; }
-      .ijin-zone{ grid-area:ijin; position:relative; flex-wrap:nowrap; overflow:visible; align-content:center; align-items:center; padding:16px 4px 5px; border:1.5px solid rgba(120,100,60,.35); border-radius:9px; background:rgba(0,0,0,.06); }
+      .ijin-zone{ grid-area:ijin; position:relative; flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden; min-width:0; -webkit-overflow-scrolling:touch; scrollbar-width:thin; align-content:center; align-items:center; padding:16px 4px 5px; border:1.5px solid rgba(120,100,60,.35); border-radius:9px; background:rgba(0,0,0,.06); }
       .guardian-zone{ grid-area:guardian; position:relative; flex-wrap:nowrap; overflow:visible; align-content:center; align-items:center; padding:16px 4px 5px; border:1.5px solid rgba(120,100,60,.35); border-radius:9px; background:rgba(0,0,0,.06); }
       .haikei-zone{ grid-area:haikei; position:relative; max-height:212px; overflow-y:auto; align-content:flex-start; padding:16px 4px 4px; border:1.5px solid rgba(120,100,60,.35); border-radius:9px; background:rgba(0,0,0,.06); }
       .maryoku-zone{ grid-area:maryoku; position:relative; flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden; padding:16px 4px 6px; border:1.5px solid rgba(120,100,60,.35); border-radius:9px; background:rgba(0,0,0,.06); min-height:104px; }
@@ -709,7 +709,7 @@
       .guardian-zone .mini.guardian{ width:42px; flex:none; }
       .guardian-zone .mini.back.guardian{ min-height:0; }
       .guardian-zone .mini.guardian + .mini.guardian{ margin-left:-9px; }
-      /* ---------- ijin: always one visible row (shrink + overlap, never scroll) ---------- */
+      /* ---------- ijin: one row at full card size, horizontally scrollable when it overflows ---------- */
       .ijin-zone .mini{ flex:none; }
       .ijin-zone .mini + .mini{ margin-left:-12px; }
       /* ---------- deck builder sticky footer ---------- */
@@ -813,8 +813,8 @@
       #scr-battle .side-name{ font-size:.84rem; white-space:nowrap; }
       #scr-battle .side-stats{ font-size:.7rem; line-height:1.35; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
       /* ゾーン行はカード実寸に合わせた auto 行で詰める（1frで引き伸ばさない）。余った縦はマットの余白として下に残る */
-      #scr-battle .side-grid{ flex:1; min-height:0; gap:1px; align-content:start; grid-template-columns:42px 1fr 62px; grid-template-rows:auto auto auto; }
-      #scr-battle .side-box.opp .side-grid{ grid-template-columns:62px 1fr 42px; grid-template-rows:auto auto auto; }
+      #scr-battle .side-grid{ flex:1; min-height:0; min-width:0; gap:1px; align-content:start; grid-template-columns:42px minmax(0,1fr) 62px; grid-template-rows:auto auto auto; }
+      #scr-battle .side-box.opp .side-grid{ grid-template-columns:62px minmax(0,1fr) 42px; grid-template-rows:auto auto auto; }
       #scr-battle .zone{ gap:4px; min-height:0; }
       /* カードサイズは画面の高さ（dvh）連動の変数で決める：縦が短い画面でも全カードがゾーン内に収まる寸法にする。
          イジン＝大きめ／ガーディアン＝小さめ／魔力＝中間。ゾーンの min-height はカード実寸＋余白で確保し、切れ・はみ出しを防ぐ */
@@ -823,9 +823,15 @@
         --guardW:clamp(34px, 5.7dvh, 48px);
         --marW:clamp(38px, 6.6dvh, 56px);
       }
-      #scr-battle .ijin-zone{ max-height:none; padding:12px 3px 2px; min-height:calc(var(--ijinW) * 1.396 + 14px); align-items:center; }
-      #scr-battle .ijin-zone .mini{ width:var(--ijinW); }
-      /* イジンは横に重ねない（体数が多いときはJS側で幅を縮めて全員を並べる） */
+      #scr-battle .ijin-zone{ max-height:none; overflow-x:auto; overflow-y:hidden; min-width:0; padding:16px 6px 6px; min-height:calc(var(--ijinW) * 1.396 + 22px); align-items:center; scrollbar-width:thin; scrollbar-color:rgba(217,171,60,.65) rgba(0,0,0,.25); }
+      #scr-battle .ijin-zone::-webkit-scrollbar{ height:6px; }
+      #scr-battle .ijin-zone::-webkit-scrollbar-thumb{ background:rgba(217,171,60,.65); border-radius:99px; }
+      #scr-battle .ijin-zone::-webkit-scrollbar-track{ background:rgba(0,0,0,.25); border-radius:99px; }
+      /* はみ出すときだけ右端に影を付け、横へ送れることが分かるようにする（カードのタップは妨げない） */
+      #scr-battle .ijin-zone.scrollable{ box-shadow:inset -16px 0 14px -10px rgba(0,0,0,.6); }
+      #scr-battle .ijin-zone .mini{ width:var(--ijinW); flex:none; touch-action:pan-x pan-y pinch-zoom; }
+      /* イジンはカードサイズを維持したまま横スクロールで全員を見せる（縮小・重なり・見切れにしない）。
+         スクロールして出したカードも通常どおりタップでアタッカー選択／拡大できる */
       #scr-battle .ijin-zone .mini + .mini{ margin-left:2px; }
       #scr-battle .haikei-zone{ max-height:none; height:100%; padding:12px 3px 1px; }
       #scr-battle .guardian-zone{ padding:12px 3px 2px; min-height:calc(var(--guardW) * 1.396 + 14px); align-items:center; }
@@ -1022,6 +1028,8 @@
       /* 防御中はバナーのぶん変数を少し絞って1画面に収める */
       #scr-battle.def-mode{ --ijinW:clamp(40px, 7.4dvh, 62px); --guardW:clamp(30px, 4.8dvh, 40px); --marW:clamp(34px, 5.4dvh, 46px); }
       #scr-battle.def-mode .ijin-zone, #scr-battle.def-mode .guardian-zone, #scr-battle.def-mode .maryoku-zone, #scr-battle.def-mode .haikei-zone{ padding-top:12px; }
+      /* 横スクロール化で overflow が hidden になったぶん、イジン列だけは番号バッジ（上 -9px）が切れない余白を保つ */
+      #scr-battle.def-mode .ijin-zone{ padding-top:16px; }
       #scr-battle.def-mode .hand-card{ width:48px; }
       #scr-battle.def-mode .hand-card.has-img{ width:46px; }
       /* アクションパネルは下部シートとして重ねる（レイアウトを押し広げない） */
@@ -13433,6 +13441,10 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           + "|df:" + G[defKey].field.map(function(f){ return f.uid; }).join(",") + "/" + G[defKey].guardians.map(function(g){ return g.uid; }).join(",");
         zOnce(prefix + "-ijin", ijinSig, function(){
           const izone = $(prefix + "-ijin");
+          // 再描画でスクロール位置が先頭に戻ると、横スクロールで出したイジンを
+          // 選んだ直後に見失い、解除のタップもできなくなる。位置と体数を覚えて復元する
+          const prevScrollL = izone.scrollLeft || 0;
+          const prevCount = parseInt(izone.dataset.count || "0", 10) || 0;
           izone.innerHTML = '<span class="zlabel">イジン</span>';
           side.field.forEach(function(f){
             const atkIdx = G.attackers ? G.attackers.findIndex(function(a){ return a.uid === f.uid; }) : -1;
@@ -13490,23 +13502,30 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
             }
             izone.appendChild(el);
           });
-          // イジンは重ねずに並べる：体数が多いときは幅を縮めて全員が重ならず見えるようにする（寝ているカードは回転ぶんの横幅も確保）
+          // イジンはカードサイズを縮めずに並べ、入りきらない分はイジン列の横スクロールで見せる。
+          // 以前は体数で割って縮小していたが、計算に gap／margin が入っておらず5体以上で
+          // 右端が陣地の外へはみ出して見切れ、はみ出したカードはタップもできなかった。
+          // サイズは「画面の高さから決まる通常サイズ」だけにし、体数では割らない（寝ているカードは回転ぶんの横幅も確保）
           if (side.field.length){
-            const availW = izone.clientWidth - 12;
-            if (availW > 60){
-              // PC（幅広画面）では横長バンドレイアウトぶん上限と高さ割合を引き上げて大きく見せる（帯の高さに収まる範囲で計算）
-              const wideW = window.innerWidth >= 1024;
-              const capW = Math.max(38, Math.min(window.innerWidth >= 1600 ? 196 : wideW ? 176 : 76, Math.floor(window.innerHeight * (wideW ? ((G.mode === "defense" || G.mode === "resolvePick") ? 0.148 : 0.172) : ((G.mode === "defense" || G.mode === "resolvePick") ? 0.074 : 0.09)))));
-              const sleepN = side.field.filter(function(f){ return f.sleeping; }).length;
-              let w = Math.min(capW, Math.floor(availW / (side.field.length + 0.42 * sleepN)));
-              w = Math.max(28, w);
-              const sm = Math.round(w * 0.21);
-              izone.querySelectorAll(".mini").forEach(function(el, idx){
-                el.style.width = w + "px";
-                if (side.field[idx] && side.field[idx].sleeping){ el.style.marginLeft = sm + "px"; el.style.marginRight = sm + "px"; }
-              });
-              izone.style.setProperty("--ijinW", w + "px");
-            }
+            // PC（幅広画面）では横長バンドレイアウトぶん上限と高さ割合を引き上げて大きく見せる（帯の高さに収まる範囲で計算）
+            const wideW = window.innerWidth >= 1024;
+            const w = Math.max(38, Math.min(window.innerWidth >= 1600 ? 196 : wideW ? 176 : 76, Math.floor(window.innerHeight * (wideW ? ((G.mode === "defense" || G.mode === "resolvePick") ? 0.148 : 0.172) : ((G.mode === "defense" || G.mode === "resolvePick") ? 0.074 : 0.09)))));
+            const sm = Math.round(w * 0.21);
+            izone.querySelectorAll(".mini").forEach(function(el, idx){
+              el.style.width = w + "px";
+              if (side.field[idx] && side.field[idx].sleeping){ el.style.marginLeft = sm + "px"; el.style.marginRight = sm + "px"; }
+            });
+            izone.style.setProperty("--ijinW", w + "px");
+            // スクロロール位置の復元：新しく増えたときは新カードが見えるよう末尾へ、
+            // それ以外（選択の切り替え等）は元の位置に戻して、タップしたカードを見失わないようにする
+            izone.dataset.count = String(side.field.length);
+            void izone.offsetWidth;
+            if (side.field.length > prevCount && prevCount > 0) izone.scrollLeft = izone.scrollWidth;
+            else izone.scrollLeft = prevScrollL;
+            izone.classList.toggle("scrollable", izone.scrollWidth > izone.clientWidth + 2);
+          } else {
+            izone.dataset.count = "0";
+            izone.classList.remove("scrollable");
           }
           izone.classList.toggle("empty", side.field.length === 0);
         });
