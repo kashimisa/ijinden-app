@@ -12363,6 +12363,13 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           // 必要体数まで埋める：合計が届いていない間は安いイジン、届いたらガーディアンで温存
           while (bs.length < need){
             const f0 = freeIjin()[0];
+            // 【受けの改善】どうやっても勝てない攻撃（単体でも合計でも届かない）に、
+            // パワーのあるイジンを差し出すとイジンだけが死んで丸損になる。
+            // その場合はガーディアンを先に切って、イジンを次のターンの攻撃・受けに残す
+            if (f0 && !bs.length && sum < aPow && blkPower("C", f0) >= 2000){
+              const totalPow = freeIjin().reduce(function(s, f){ return s + blkPower("C", f); }, 0);
+              if (totalPow < aPow && takeGuard(bs, atk)) continue;
+            }
             if (f0 && sum < aPow){ takeIjin(bs, f0); sum += blkPower("C", f0); continue; }
             if (takeGuard(bs, atk)) continue;
             if (f0){ takeIjin(bs, f0); sum += blkPower("C", f0); continue; }
@@ -12376,10 +12383,12 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
       // 達人の攻撃宣言（自分のターン）：調査で得た強い人の原則を数値化したもの。
       //   ・勝敗はライフでなく盤面の枚数レース（ブロックされなかった攻撃がそのまま勝利に直結する）
       //   ・相手が全アタッカーを必要体数ブロックできないなら全員で攻めて勝ち切る（リーサル）
-      //   ・リーサルでないときは総攻撃しない：相手の最強ブロッカーを一方的に倒せる攻撃、
-      //     2体以上を縛るプレッシャー攻撃、相手にイジンの受けが無いときのガーディアン削りだけを通す
-      //     （弱いアタッカーを強いブロッカーに当てて失う「無駄死に」をしない）
+      //   ・リーサルでないときは、防御側の最適な割り当てをシミュレーションして交換損得を計算し、
+      //     損にならない攻撃だけを強い順に通す。最強ブロッカーに止められるアタッカーでも、
+      //     他のアタッカーが弱いブロッカーを倒したりガーディアンを焼いたりできるなら攻める
+      //     （旧方式は「最強ブロッカーを倒せる攻撃だけ」で、大きなブロッカー1体で完全に止まっていた）
       //   ・攻めたイジンは寝て受けに回れなくなるため、相手の次ターンの攻撃体数を受け止める枚数は残す
+      //     （ただし最後の1体は削らず、受けを優先しすぎて無攻撃になることは避ける）
       function masterPickAttackers(cands){
         const G = S.G, C = G.C, P = G.P;
         // 防御側が全アタッカーを必要体数ブロックできるか（枚数だけのシミュレーション。
@@ -12407,13 +12416,86 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         }
         if (!canAllBeBlocked(cands)) return cands; // 止めきれない攻撃がある＝勝ち筋。全員で攻める
         const blockIjin = P.field.filter(function(f){ return canBlockIjin("P", f); });
-        const maxBlk = blockIjin.reduce(function(m, f){ return Math.max(m, blkPower("P", f)); }, 0);
-        let chosen = cands.filter(function(f){
-          const p = effPower("C", f);
-          if (pressureOf("C", f) >= 2) return true; // 2体以上を縛れる攻撃はそれ自体が圧になる
-          if (!blockIjin.length) return p >= 1;     // イジンの受けが無いならガーディアンを削れる（アタッカーは残る）
-          return p > maxBlk;                        // 最強ブロッカーを一方的に倒せる攻撃だけを通す
-        });
+        if (!blockIjin.length) return cands.filter(function(f){ return effPower("C", f) >= 1; }); // イジンの受けが無いならガーディアンを削れる（アタッカーは残る）
+        /* 【弱点の修正】旧ロジックは「相手の最強ブロッカーを一方的に倒せる攻撃だけ」を通していたため、
+           相手に1体でも大きなブロッカーがいると達人は一切攻撃しなくなり、ガーディアンを
+           1枚も削れないまま相手にターンを渡し続けていた（達人が弱い主因）。
+           実際の対戦では、防御側のブロッカーは1体ずつしか割り当てられない：最強ブロッカーが
+           1体を止めても、残りのアタッカーは弱いブロッカーを倒すかガーディアンを焼ける。
+           そこで「防御側が最適に割り当てた場合の交換損得」をシミュレーションし、
+           損にならない攻撃だけを強い順に採用する方式に変えた。 */
+        /* 損得の物差し：このゲームは「ブロックされなかった攻撃1回＝勝利」なので、
+           ブロッカーの枚数そのものに大きな価値がある。イジン1体の価値は
+           パワーの半分＋2000（ブロッカーとしての固定価値）、ガーディアン1体は2000とする。
+           パワーだけで測ると「4000を失って1000を2体倒す」交換が常に損に見え、
+           旧方式と同じ「攻めない達人」に逆戻りしてしまうための補正。 */
+        const GUARD_VALUE = 2000;
+        function ijinVal(pow){ return pow * 0.5 + 2000; }
+        // 防御側の最適割り当てを再現し、{ cpuLoss, foeLoss }（上の物差し換算）を返す
+        function simulate(list){
+          const pool = blockIjin.map(function(f){ return { uid: f.uid, pow: blkPower("P", f), used: false }; });
+          let guards = P.guardians.filter(function(g){ return !g.sleeping; }).length;
+          const guardUid = guards ? P.guardians.find(function(g){ return !g.sleeping; }).uid : -1;
+          let cpuLoss = 0, foeLoss = 0;
+          const sorted = list.slice().sort(function(a, b){ return effPower("C", b) - effPower("C", a); });
+          for (const atk of sorted){
+            const aPow = effPower("C", atk);
+            const need = pressureOf("C", atk);
+            const usable = pool.filter(function(b){ return !b.used && effBlockerCount("C", "P", atk, [{ kind: "ijin", uid: b.uid, name: "" }]) > 0; });
+            const canGuard = guards > 0 && effBlockerCount("C", "P", atk, [{ kind: "guardian", uid: guardUid }]) > 0;
+            // 防御側の選択肢を「相手の損（foeLoss）−自分の得（cpuLoss）」が小さい順に評価する
+            const options = [];
+            const over = usable.filter(function(b){ return b.pow > aPow; }).sort(function(a, b){ return a.pow - b.pow; })[0];
+            if (over) options.push({ foe: 0, cpu: ijinVal(aPow), use: [over] });
+            const tie = usable.find(function(b){ return b.pow === aPow; });
+            if (tie) options.push({ foe: ijinVal(aPow), cpu: ijinVal(aPow), use: [tie] });
+            // 複数体の合計で倒す（使ったブロッカーは全員破壊される）
+            {
+              const weak = usable.filter(function(b){ return b.pow < aPow; }).sort(function(a, b){ return a.pow - b.pow; });
+              let sum = 0; const grp = [];
+              for (const b of weak){ grp.push(b); sum += b.pow; if (sum >= aPow) break; }
+              if (grp.length > 1 && sum >= aPow) options.push({ foe: grp.reduce(function(s, b){ return s + ijinVal(b.pow); }, 0), cpu: ijinVal(aPow), use: grp });
+            }
+            if (canGuard) options.push({ foe: GUARD_VALUE * need, cpu: 0, use: [], guards: need });
+            // 最弱のブロッカーを差し出す（ブロッカーは死ぬがアタッカーは残る）
+            {
+              const weakAll = usable.slice().sort(function(a, b){ return a.pow - b.pow; });
+              if (weakAll.length){ const grp = weakAll.slice(0, need); options.push({ foe: grp.reduce(function(s, b){ return s + ijinVal(b.pow); }, 0), cpu: 0, use: grp }); }
+            }
+            if (!options.length) continue; // この攻撃は止められない（リーサル側の判定で処理済みのはず）
+            options.sort(function(a, b){ return (a.foe - a.cpu) - (b.foe - b.cpu) || a.foe - b.foe; });
+            const op = options[0];
+            // 必要体数に足りない分はガーディアン→最弱イジンの順で埋める（埋められなければ攻撃は通る＝cpuLoss 0 扱い）
+            let assigned = op.use.length + (op.guards || 0);
+            op.use.forEach(function(b){ b.used = true; });
+            if (op.guards) guards -= op.guards;
+            foeLoss += op.foe; cpuLoss += op.cpu;
+            while (assigned < need){
+              if (canGuard && guards > 0){ guards--; foeLoss += GUARD_VALUE; assigned++; continue; }
+              const rest = pool.filter(function(b){ return !b.used && usable.indexOf(b) >= 0; }).sort(function(a, b){ return a.pow - b.pow; })[0];
+              if (rest){ rest.used = true; foeLoss += ijinVal(rest.pow); assigned++; continue; }
+              break;
+            }
+          }
+          return { cpuLoss: cpuLoss, foeLoss: foeLoss };
+        }
+        /* 攻撃セットは「強い順の先頭 k 体」を候補として全体で評価し、最も得なセットを採る。
+           1体ずつ増分で判断すると、先頭の1体が最強ブロッカーに止められて割に合わず、
+           セット全体では得になる攻撃（残りが弱いブロッカーを倒す／ガーディアンを焼く）まで
+           捨ててしまうため、必ずセット単位で見る。 */
+        let chosen = [];
+        {
+          // 損得ゼロでも、相手のガーディアンやブロッカーを実際に削れる交換は採用する
+          // （何もしないと相手のリソースは永遠に減らない）。純損のセットだけを避ける
+          let bestNet = 0, bestFoe = 0;
+          const ordered = cands.slice().sort(function(a, b){ return effPower("C", b) - effPower("C", a); });
+          for (let k = 1; k <= ordered.length; k++){
+            const set = ordered.slice(0, k);
+            const r = simulate(set);
+            const net = r.foeLoss - r.cpuLoss;
+            if (net > bestNet || (net === bestNet && r.foeLoss > bestFoe)){ bestNet = net; bestFoe = r.foeLoss; chosen = set; }
+          }
+        }
         // 受けの確保：相手の次ターンの攻撃体数（現在のイジン全員＋召喚1体）を受け止める枚数を残す
         const threat = P.field.length + 1;
         function myBlockPool(list){
@@ -12425,7 +12507,8 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           return n;
         }
         chosen.sort(function(a, b){ return effPower("C", a) - effPower("C", b); }); // 弱い順に温存へ回す
-        while (chosen.length && myBlockPool(chosen) < threat){
+        // ただし最後の1体までは削らない（受けを優先しすぎて一切攻撃しないのが旧達人の弱点だった）
+        while (chosen.length > 1 && myBlockPool(chosen) < threat){
           const idx = chosen.findIndex(function(f){ return pressureOf("C", f) < 2; });
           if (idx < 0) break; // プレッシャー持ちは圧の要なので外さない
           chosen.splice(idx, 1);
