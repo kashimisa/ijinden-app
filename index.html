@@ -766,7 +766,10 @@
       #scr-battle .b-head .turn-label{ color:#f3ecd9; }
       #scr-battle .b-head .ghost-btn{ color:#e8dfc8; border-color:rgba(199,164,90,.55); background:rgba(20,24,38,.6); }
       #scr-battle .zone-label{ color:#dcc794; }
-      #scr-battle .cpu-ticker{ background:rgba(14,17,28,.94); color:#eee5cd; border-color:rgba(199,164,90,.4); }
+      /* ティッカーは1行ぶんのスペースを対戦開始時から固定で確保し、表示・非表示では
+         盤面を上下にずらさない（中身の出し入れは visibility だけで切り替える） */
+      #scr-battle .cpu-ticker{ background:rgba(14,17,28,.94); color:#eee5cd; border-color:rgba(199,164,90,.4); display:block; visibility:hidden; box-sizing:border-box; min-height:calc(.68rem * 1.35 + 8px); }
+      #scr-battle .cpu-ticker.on{ visibility:visible; }
       #scr-battle .btn-end{ background:#e9e2cf; color:#1c1a14; }
       #scr-battle .side-box{ border-color:rgba(199,164,90,.5); }
       /* マットの絵柄の上でも読めるよう、枚数などの文字は濃色チップの上に大きく・明るく・太く出す。
@@ -812,9 +815,12 @@
       #scr-battle .side-top{ margin-bottom:0; flex:none; }
       #scr-battle .side-name{ font-size:.84rem; white-space:nowrap; }
       #scr-battle .side-stats{ font-size:.7rem; line-height:1.35; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-      /* ゾーン行はカード実寸に合わせた auto 行で詰める（1frで引き伸ばさない）。余った縦はマットの余白として下に残る */
-      #scr-battle .side-grid{ flex:1; min-height:0; min-width:0; gap:1px; align-content:start; grid-template-columns:42px minmax(0,1fr) 62px; grid-template-rows:auto auto auto; }
-      #scr-battle .side-box.opp .side-grid{ grid-template-columns:62px minmax(0,1fr) 42px; grid-template-rows:auto auto auto; }
+      /* ゾーン行は対戦開始時点からカード実寸ぶんの高さで固定する（1frで引き伸ばさない）。
+         行の高さを中身（カードの有無・枚数・墓地の名前表示など）で決めると、カードが出る前と
+         出たあとでゾーンのスペースがガクガク変わるため、行は常に同じ寸法に保ち、
+         余った縦はマットの余白として下に残る。相手側は行の並び（魔力→ガーディアン→イジン）に合わせて固定する */
+      #scr-battle .side-grid{ flex:1; min-height:0; min-width:0; gap:1px; align-content:start; grid-template-columns:42px minmax(0,1fr) 62px; grid-template-rows:calc(var(--ijinW) * 1.396 + 24px) calc(var(--guardW) * 1.396 + 14px) calc(var(--marW) * 1.396 + 14px); }
+      #scr-battle .side-box.opp .side-grid{ grid-template-columns:62px minmax(0,1fr) 42px; grid-template-rows:calc(var(--marW) * 1.396 + 14px) calc(var(--guardW) * 1.396 + 14px) calc(var(--ijinW) * 1.396 + 24px); }
       #scr-battle .zone{ gap:4px; min-height:0; }
       /* カードサイズは画面の高さ（dvh）連動の変数で決める：縦が短い画面でも全カードがゾーン内に収まる寸法にする。
          イジン＝大きめ／ガーディアン＝小さめ／魔力＝中間。ゾーンの min-height はカード実寸＋余白で確保し、切れ・はみ出しを防ぐ */
@@ -837,8 +843,11 @@
       #scr-battle .guardian-zone{ padding:12px 3px 2px; min-height:calc(var(--guardW) * 1.396 + 14px); align-items:center; }
       #scr-battle .maryoku-zone{ min-height:calc(var(--marW) * 1.396 + 14px); padding:12px 3px 2px; align-items:center; }
       #scr-battle .zlabel{ font-size:.66rem; line-height:1; white-space:nowrap; top:0; left:5px; }
-      /* 空ゾーンは「（なし）」表示ぶんだけの高さに留める */
-      #scr-battle .ijin-zone.empty, #scr-battle .guardian-zone.empty, #scr-battle .maryoku-zone.empty{ min-height:0; }
+      /* 空ゾーンもカードが入った状態と同じスペースを最初から確保する（「（なし）」表示ぶんだけに
+         潰すと、最初の1枚が出た瞬間にゾーンが広がって盤面全体がガクッと動く）。
+         ゾーンの高さは side-grid の固定行だけで決めるので、ゾーン側の min-height は
+         行を押し広げないよう無効化しておく（空・満杯どちらの状態でも行の高さは変わらない） */
+      #scr-battle .ijin-zone, #scr-battle .guardian-zone, #scr-battle .maryoku-zone{ min-height:0; }
       #scr-battle .ijin-zone.empty::after, #scr-battle .guardian-zone.empty::after, #scr-battle .haikei-zone.empty::after, #scr-battle .maryoku-zone.empty::after{ padding-top:10px; }
       #scr-battle .pile{ min-height:0; padding:2px 1px; border-radius:8px; }
       #scr-battle .pile .pl{ font-size:.7rem; }
