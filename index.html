@@ -3011,13 +3011,16 @@
           showCallout("kouka", "「遁甲式烈火」：相手の起きているイジンすべてを破壊");
           renderBattle();
           if (evs.length) await processDestruction(evs);
+          D.maryoku = D.maryoku.filter(function(m){ return m.uid !== rk.uid; });
+          D.grave.push({ uid: rk.uid, name: rk.name });
+          log("「遁甲式烈火」は発動したので、墓地に置かれた。", "sys");
           renderBattle();
         } finally { G.rekkaBusy = false; }
       }
       function rekkaAvailable(defKey){
         const G = S.G; if (!G || G.over) return false;
         const D = G[defKey], foe = G[foeKeyOf(defKey)];
-        return D.maryoku.some(function(m){ return m.name === "遁甲式烈火"; }) && D.guardians.length > 0 && foe.field.some(function(f){ return !f.sleeping; });
+        return D.maryoku.some(function(m){ return m.name === "遁甲式烈火" && !m.faceUp; }) && D.guardians.length > 0 && foe.field.some(function(f){ return !f.sleeping; });
       }
 
       const FX2 = {
@@ -5314,7 +5317,7 @@ renderBattle();
       function suikyoAvailable(defKey){
         const G = S.G; if (!G || G.over) return false;
         const D = G[defKey];
-        return D.maryoku.some(function(m){ return m.name === "遁甲式水鏡"; }) && D.guardians.length > 0
+        return D.maryoku.some(function(m){ return m.name === "遁甲式水鏡" && !m.faceUp; }) && D.guardians.length > 0
           && ["P","C"].some(function(k){ return G[k].field.some(function(f){ return f.sleeping; }); });
       }
       async function suikyoActivate(defKey, inDefense){
@@ -5343,6 +5346,9 @@ renderBattle();
             s.hand.push({ uid: f.uid, name: f.name });
           });
         });
+        D.maryoku = D.maryoku.filter(function(m){ return m.uid !== mz.uid; });
+        D.grave.push({ uid: mz.uid, name: mz.name });
+        log("「遁甲式水鏡」は発動したので、墓地に置かれた。", "sys");
         if (inDefense){
           if (G.attackers) G.attackers = G.attackers.filter(function(a){ return G[G.atkKey || "C"].field.some(function(f){ return f.uid === a.uid; }); });
           if (G.assignments){ G.assignments.forEach(function(bs, auid){ if (!G.attackers.some(function(a){ return a.uid === auid; })) G.assignments.delete(auid); }); }
@@ -6635,7 +6641,7 @@ renderBattle();
 function mokurenAvailable(defKey){
 const G = S.G; if (!G || G.over) return false;
 const D = G[defKey];
-return D.maryoku.some(function(m){ return m.name === "遁甲式木蓮";}) && D.guardians.length > 0 && (G.attackers || []).length > 0;
+return D.maryoku.some(function(m){ return m.name === "遁甲式木蓮" && !m.faceUp;}) && D.guardians.length > 0 && (G.attackers || []).length > 0;
 }
 async function mokurenActivate(defKey, inDefense){
 const G = S.G; if (!G || abilitiesBlocked()) return;
@@ -6657,6 +6663,9 @@ if (!isHuman(defKey)) setTicker("CPUが「遁甲式木蓮」の効果を発動�
 showCallout("kouka", "「遁甲式木蓮」：アタッカーすべてをアタッカーでなくした");
 if (G.attackers) G.attackers.forEach(function(a){ a.soshinCancelled = true;});
 if (G.assignments) G.assignments.clear();
+D.maryoku = D.maryoku.filter(function(m){ return m.uid !== mz.uid;});
+D.grave.push({ uid: mz.uid, name: mz.name});
+log("「遁甲式木蓮」は発動したので、墓地に置かれた。", "sys");
 renderBattle();
 if (inDefense) await confirmDefense();
 }
@@ -6681,11 +6690,13 @@ if (inDefense) await confirmDefense();
           const pi = await fxChoose("「遁甲盤」の能力", "裏向きの「遁甲盤」を表にして発動する。アタッカーでない状態にするアタッカー1体を選ぶ。", opts, defKey);
           tp = G.attackers[pi];
         }
-        if (!tp) return;
+        if (!tp){ mz.faceUp = false; return; }
         tp.soshinCancelled = true;
         if (G.assignments) G.assignments.delete(tp.uid);
         G.attackers = G.attackers.filter(function(a){ return a.uid !== tp.uid; });
-        log("「遁甲盤」！表にして、「" + tp.name + "」をアタッカーでない状態にした！");
+        D.maryoku = D.maryoku.filter(function(m){ return m.uid !== mz.uid; });
+        D.grave.push({ uid: mz.uid, name: mz.name });
+        log("「遁甲盤」！表にして、「" + tp.name + "」をアタッカーでない状態にした！（発動した「遁甲盤」は墓地に置かれた）");
         if (!isHuman(defKey)) setTicker("CPUが「遁甲盤」の効果を発動した");
         showCallout("kouka", "「遁甲盤」：アタッカー1体を外した");
         renderBattle();
