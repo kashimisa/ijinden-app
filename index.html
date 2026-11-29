@@ -8320,12 +8320,12 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
               "コーザリティ": 1,
               "リザレクション": 1,
               "浪士集う長屋": 4,
-              "阿頼耶識": 2,
+              "阿頼耶識": 1,
               "黄金時代": 1,
               "ブラックブレイド": 3,
               "ウォーターポット": 3,
               "パープルオーブ": 2,
-              "ヒエロスガモス": 3,
+              "ヒエロスガモス": 4,
               "ブルーオーブ": 1
             },
             updated: Date.now()
@@ -8333,6 +8333,58 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           storeMyDecks(list);
         }
         try { localStorage.setItem(SEED_PB_FLAG_KEY, "1"); } catch(e){}
+      })();
+      /* 「今持ってる紫青デッキ」の構成変更に伴う1回限りの移行処理：
+         すでに自動登録済みの端末では保存済みデッキが旧構成（阿頼耶識×2・ヒエロスガモス×3）の
+         まま残るため、旧構成と完全一致する場合に限り新構成（阿頼耶識×1・ヒエロスガモス×4）へ
+         置き換える。利用者が自分で編集したデッキ（旧構成と一致しないもの）は絶対に上書きしない。
+         専用フラグで1回だけ実行し、置き換えたかどうかに関わらず二度と実行しない。 */
+      const MIGRATE_PB_FLAG_KEY = "ijinden_migrate_pb_deck_v2";
+      (function migrateRealPurpleBlueDeck(){
+        let flag = null;
+        try { flag = localStorage.getItem(MIGRATE_PB_FLAG_KEY); } catch(e){ return; }
+        if (flag !== null) return;
+        const OLD_CARDS = {
+          "岡田以蔵": 4,
+          "クララ・バートン": 2,
+          "マリ・キュリー": 2,
+          "トマス・モア": 2,
+          "李成桂": 2,
+          "ニッコロ・マキャヴェッリ": 2,
+          "衛青": 1,
+          "チンギス・ハン": 1,
+          "スピリットアウェイ": 2,
+          "ストーム": 2,
+          "コーザリティ": 1,
+          "リザレクション": 1,
+          "浪士集う長屋": 4,
+          "阿頼耶識": 2,
+          "黄金時代": 1,
+          "ブラックブレイド": 3,
+          "ウォーターポット": 3,
+          "パープルオーブ": 2,
+          "ヒエロスガモス": 3,
+          "ブルーオーブ": 1
+        };
+        const NEW_CARDS = Object.assign({}, OLD_CARDS, { "阿頼耶識": 1, "ヒエロスガモス": 4 });
+        function sameCards(cards){
+          const cur = {};
+          Object.keys(cards || {}).forEach(function(n){ if ((cards[n]|0) > 0) cur[n] = cards[n]|0; });
+          const oldKeys = Object.keys(OLD_CARDS);
+          if (Object.keys(cur).length !== oldKeys.length) return false;
+          return oldKeys.every(function(n){ return cur[n] === OLD_CARDS[n]; });
+        }
+        const list = loadMyDecks();
+        let changed = false;
+        list.forEach(function(d){
+          if (d.name === "今持ってる紫青デッキ" && sameCards(d.cards)){
+            d.cards = Object.assign({}, NEW_CARDS);
+            d.updated = Date.now();
+            changed = true;
+          }
+        });
+        if (changed) storeMyDecks(list);
+        try { localStorage.setItem(MIGRATE_PB_FLAG_KEY, "1"); } catch(e){}
       })();
       function deckCountsTotal(cards){ return Object.values(cards || {}).reduce(function(a,b){ return a + (b|0); }, 0); }
       function deckCountsToNames(cards){
