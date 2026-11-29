@@ -1567,6 +1567,21 @@
         /* 右下に絶対配置した墓地帯とボタン列も右カラム幅に合わせる */
         #scr-battle .pc-grave-slot, #scr-battle .dock-btns{ width:344px; }
       }
+      /* ---------- 効果文などの改行制御（全画面・全幅共通） ----------
+         以前は効果コールアウトの説明文にだけ入っていた「改行は句読点の直後だけ・
+         カード名は割らない」制御を、効果文が出る全ての場所へ広げる。
+         仕組み：JS の brHtml() が句読点（。、！？：；）・閉じ括弧の直後にだけ <wbr>（改行候補）を入れ、
+         「…」『…』【…】は .nb で包む。下の word-break:keep-all と組み合わさることで、
+         改行はその候補位置でのみ起こり、カード名や単語の途中では割れない。
+         overflow-wrap:break-word は「1文節が1行に収まりきらない時だけ」最後の手段として
+         途中で折るための指定（anywhere のように常時どこでも割れる指定にはしない） */
+      .card-text, .fx-card p, .fx-opt-tx b, .fx-opt-tx span, .log-row, .z-text,
+      .action-panel .ap-text, .callout-sub, .defense-banner #defense-text, .defense-banner #resolve-text{
+        word-break:keep-all; overflow-wrap:break-word;
+      }
+      .nb{ word-break:keep-all; }
+      /* 効果選択モーダルの見出し（「◯◯」の能力 など）もカード名の途中で割らない */
+      .fx-card h2{ word-break:keep-all; overflow-wrap:break-word; }
 </style>
   </head>
   <body>
@@ -2388,6 +2403,22 @@
         return { need: need, got: got, done: got >= need };
       }
       function pressNameOf(n){ return n === 2 ? "ダブルプレッシャー" : (n === 3 ? "トリプルプレッシャー" : (n >= 4 ? "クアドラプルプレッシャー" : "")); }
+      /* 効果文などの表示用HTML化：改行は句読点（。、！？：；）・閉じ括弧の直後でのみ起こす。
+         句読点の後にだけ <wbr>（改行候補）を入れ、「…」『…』【…】で囲まれたカード名などは
+         .nb で包んで丸ごとひとかたまりにする。CSS側の word-break:keep-all と組み合わせることで、
+         カード名や単語の途中では絶対に割れない（1文節が1行より長い時だけ break-word で折る）。
+         効果コールアウト・効果選択モーダル・対戦ログ・軍団編成の効果文など、効果文が出る
+         全ての場所はこの関数を通して表示する */
+      function brHtml(s){
+        const esc = String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const parts = esc.split(/(「[^」]*」|『[^』]*』|【[^】]*】)/g);
+        const out = parts.map(function(p, i){
+          if (i % 2 === 1) return '<span class="nb">' + p + "</span><wbr>";
+          return p.replace(/([。、！？：；」）】』・])/g, "$1<wbr>");
+        }).join("");
+        // 句読点の直前にある <wbr> は消す（、。などが次の行の頭に来る改行を作らないため）
+        return out.replace(/<wbr>(?=[。、！？：；」）】』・])/g, "").replace(/\n/g, "<br>");
+      }
       // カード詳細に出す実装状況の注記
       function fxNote(name){
         const c = CARD[name]; if (!c) return "";
@@ -4615,7 +4646,7 @@ renderBattle();
             fxGraveSetup(k);
             $("fx-title").textContent = title;
             const bodyEl = $("fx-body");
-            bodyEl.textContent = "カード名を1つ宣言する。全カード名から自由に入力できる（候補は入力すると表示される）。相手の非公開情報は表示されない。";
+            bodyEl.innerHTML = brHtml("カード名を1つ宣言する。全カード名から自由に入力できる（候補は入力すると表示される）。相手の非公開情報は表示されない。");
             bodyEl.style.display = "";
             const conf = $("fx-confirm"); conf.classList.add("hidden"); conf.onclick = null;
             const box = $("fx-opts"); box.innerHTML = "";
@@ -8810,7 +8841,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           list.appendChild(row);
           if (c.text){
             const t = document.createElement("div");
-            t.className = "card-text"; t.textContent = c.text + (c.legacyText ? "\n" + c.legacyText : "") + fxNote(c.name);
+            t.className = "card-text"; t.innerHTML = brHtml(c.text + (c.legacyText ? "\n" + c.legacyText : "") + fxNote(c.name));
             list.appendChild(t);
             row.querySelector(".detail-toggle").addEventListener("click", function(){ t.classList.toggle("on"); });
           }
@@ -9118,7 +9149,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         S.G.log.forEach(function(en){
           const row = document.createElement("div");
           row.className = "log-row" + (en.cls ? " lg-" + en.cls : "");
-          row.textContent = en.msg;
+          row.innerHTML = brHtml(en.msg);
           list.appendChild(row);
         });
         list.scrollTop = list.scrollHeight; // 最新（いちばん下）が見える位置に保つ
@@ -9137,7 +9168,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         S.G.log.forEach(function(en){
           const row = document.createElement("div");
           row.className = "log-row" + (en.cls ? " lg-" + en.cls : "");
-          row.textContent = en.msg;
+          row.innerHTML = brHtml(en.msg);
           list.appendChild(row);
         });
         list.scrollTop = list.scrollHeight; // 最新（いちばん下）が見える位置で開く
@@ -9196,15 +9227,10 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         if (im.getAttribute("src") !== CALLOUT_IMG[item.kind]) im.src = CALLOUT_IMG[item.kind];
         im.classList.remove("hidden");
         tx.textContent = "";
-        // 説明文の改行は句読点（。、！？：」）・）の直後でのみ起こす（PC・スマホ共通）。
-        // 句読点の後にだけ <wbr>（改行候補）を入れ、CSS の word-break:keep-all と組み合わせることで、
-        // 「」で囲まれたカード名や単語の途中では絶対に割れないようにする
-        if (item.sub){
-          sb.innerHTML = String(item.sub).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-            .replace(/([。、！？：」）・])/g, "$1<wbr>");
-        } else {
-          sb.textContent = item.sub || "";
-        }
+        // 説明文の改行は句読点の直後でのみ起こす（PC・スマホ共通）。brHtml が句読点の後にだけ
+        // <wbr>（改行候補）を入れ、「」で囲まれたカード名は .nb でひとかたまりにするので、
+        // CSS の word-break:keep-all と組み合わせて単語の途中では絶対に割れない
+        sb.innerHTML = item.sub ? brHtml(item.sub) : "";
         el.classList.toggle("big", !!(item.opts && item.opts.big));
         el.classList.toggle("slow", !!item.fx);
         el.classList.remove("show"); void el.offsetWidth; el.classList.add("show");
@@ -9852,7 +9878,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
             if (inst){ const bd = powerBreakdown(k, inst); ztxt += (ztxt ? "\n" : "") + "【現在のパワー】" + whoName(k) + "の以蔵：" + bd.total + "（" + breakdownText(bd) + "）"; }
           });
         }
-        if (ztxt){ t.textContent = ztxt; t.classList.remove("hidden"); }
+        if (ztxt){ t.innerHTML = brHtml(ztxt); t.classList.remove("hidden"); }
         else t.classList.add("hidden");
         $("overlay-zoom").classList.add("on");
       }
@@ -9970,7 +9996,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         }
         const tx = document.createElement("div");
         tx.className = "fx-opt-tx";
-        tx.innerHTML = "<b>" + o.label + "</b>" + (o.sub ? "<span>" + o.sub + "</span>" : "");
+        tx.innerHTML = "<b>" + brHtml(o.label) + "</b>" + (o.sub ? "<span>" + brHtml(o.sub) + "</span>" : "");
         b.appendChild(tx);
         if (th && th.zoom){
           // 拡大は専用の小さなチップだけに寄せる（行の確定タップと誤解されないように）
@@ -9989,7 +10015,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           fxGraveSetup(chooser);
           $("fx-title").textContent = title;
           const bodyEl = $("fx-body");
-          bodyEl.textContent = body || ""; bodyEl.style.display = body ? "" : "none";
+          bodyEl.innerHTML = brHtml(body || ""); bodyEl.style.display = body ? "" : "none";
           const conf = $("fx-confirm"); conf.classList.add("hidden"); conf.onclick = null;
           const box = $("fx-opts"); box.innerHTML = "";
           options.forEach(function(o, i){
@@ -10010,7 +10036,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           fxGraveSetup(chooser);
           $("fx-title").textContent = title;
           const bodyEl = $("fx-body");
-          bodyEl.textContent = body || ""; bodyEl.style.display = body ? "" : "none";
+          bodyEl.innerHTML = brHtml(body || ""); bodyEl.style.display = body ? "" : "none";
           const box = $("fx-opts"); box.innerHTML = "";
           const need = Math.min(count, options.length);
           const sel = new Set();
@@ -11520,7 +11546,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         fxGraveSetup(sideKey);
         $("fx-title").textContent = "ハイケイ「" + h.name + "」";
         const bodyEl = $("fx-body");
-        bodyEl.textContent = body; bodyEl.style.display = "";
+        bodyEl.innerHTML = brHtml(body); bodyEl.style.display = "";
         const conf = $("fx-confirm"); conf.classList.add("hidden"); conf.onclick = null;
         const box = $("fx-opts"); box.innerHTML = "";
         if (canActivate){
@@ -14007,7 +14033,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
             const a = (G.attackers || []).find(function(x){ return x.uid === uid; });
             return a ? "『" + a.name + "』（パワー" + effPower(G.resolveAtkKey || "C", a) + "）" : "";
           }).filter(Boolean).join("、");
-          $("resolve-text").textContent = "⚔ バトル解決：次に解決するアタッカーをシートから選ぶ" + (rem ? "／選択待ち：" + rem : "");
+          $("resolve-text").innerHTML = brHtml("⚔ バトル解決：次に解決するアタッカーをシートから選ぶ" + (rem ? "／選択待ち：" + rem : ""));
           $("btn-resolve-open").classList.toggle("hidden", !!G.resPopupOpen);
         }
         syncTicker();
@@ -14040,7 +14066,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           apImg.onclick = function(){ showZoom(h.name); };
         } else { apImg.classList.add("hidden"); apImg.onclick = null; }
         const txt = $("ap-text");
-        if (c.text){ txt.textContent = c.text + (c.legacyText ? "\n" + c.legacyText : "") + fxNote(c.name); txt.classList.remove("hidden"); }
+        if (c.text){ txt.innerHTML = brHtml(c.text + (c.legacyText ? "\n" + c.legacyText : "") + fxNote(c.name)); txt.classList.remove("hidden"); }
         else txt.classList.add("hidden");
         const btns = $("ap-btns"); btns.innerHTML = "";
         const note = $("ap-note"); note.textContent = "";
@@ -14371,7 +14397,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         fxGraveSetup("P"); // ゲスト側では自分の陣営が常に「P」に割り当てられる
         $("fx-title").textContent = msg.title;
         const bodyEl = $("fx-body");
-        bodyEl.textContent = msg.body || ""; bodyEl.style.display = msg.body ? "" : "none";
+        bodyEl.innerHTML = brHtml(msg.body || ""); bodyEl.style.display = msg.body ? "" : "none";
         const conf = $("fx-confirm");
         const box = $("fx-opts"); box.innerHTML = "";
         const opts = (msg.options || []).map(function(o){
