@@ -314,6 +314,10 @@
       .action-panel .ap-name{ font-weight:900; font-size:.95rem; margin-bottom:2px; }
       .action-panel .ap-meta{ font-size:.72rem; color:var(--ink2); font-weight:700; margin-bottom:8px; line-height:1.6; }
       .action-panel .ap-text{ font-size:.72rem; color:var(--ink2); line-height:1.6; background:var(--panel2); border-radius:8px; padding:7px 9px; margin-bottom:8px; }
+      /* 手札の操作パネルも全幅で文字説明を出さない：カード名・種別／色／Lv／パワーの表記行と
+         効果テキスト枠は省き、カード画像と操作ボタン（召喚する・配置する等）だけを残す
+         （PC幅だけだった仕様をスマホ幅にも統一） */
+      #scr-battle .action-panel .ap-name, #scr-battle .action-panel .ap-meta, #scr-battle .action-panel .ap-text{ display:none; }
       .ap-btns{ display:flex; gap:7px; flex-wrap:wrap; }
       .ap-btns button{ flex:1; min-width:calc(50% - 4px); border-radius:9px; font-weight:800; font-size:.85rem; padding:10px 6px; border:1.5px solid var(--line); background:var(--panel2); color:var(--ink); min-height:2.9rem; }
       .ap-btns button.go{ background:var(--accent); border-color:var(--accent); color:#fff; }
@@ -754,10 +758,10 @@
       #overlay-handoff{ z-index:97; }
       .zoom-card{ background:var(--panel); color:var(--ink); border-radius:18px; padding:16px; max-width:330px; width:100%; text-align:center; box-shadow:var(--shadow); max-height:92vh; overflow-y:auto; }
       .zoom-card img{ width:100%; max-width:280px; border-radius:10px; display:block; margin:0 auto 10px; }
-      .zoom-card .z-name{ font-weight:900; font-size:1.05rem; margin-bottom:4px; }
-      .zoom-card .z-text{ font-size:.78rem; color:var(--ink2); line-height:1.65; text-align:left; white-space:pre-wrap; background:var(--panel2); border-radius:8px; padding:8px 10px; margin-bottom:10px; }
-      /* 画像だけ拡大（相手のハイケイをタップしたとき等）：名前・効果テキストの文字行は出さず、カード画像そのものを大きく見せる */
-      #overlay-zoom.imgonly .z-name, #overlay-zoom.imgonly .z-text{ display:none; }
+      /* 拡大表示は全幅で画像だけ：カードが大きく表示され印刷文字が読めるため、画像の下の
+         文字説明（カード名・種別／色／Lv／パワーの表記行と効果テキスト枠）は出さない。
+         残すのは拡大画像と「閉じる」ボタンだけ（以前はPC幅と相手ハイケイ時のみ画像だけだった） */
+      #overlay-zoom .z-name, #overlay-zoom .z-text{ display:none; }
 
       /* ---------- battle: 1画面固定レイアウト（100dvh・スクロールなし） ---------- */
       body.in-battle{ overflow:hidden; background:#0b0e15; }
@@ -1535,8 +1539,8 @@
         #scr-battle .ijin-zone.empty, #scr-battle .maryoku-zone.empty{ min-height:0; }
         /* PC：自分の配置権／召喚権は陣地ヘッダーの名前の続きに出す（手札見出しには出さない） */
         #scr-battle .side-rights{ display:inline; }
-        /* PC：カードが大きく印刷文字が読めるため、拡大表示と手札ポップオーバーの文字説明
-           （カード名・種別／色／Lv／パワーの表記行と効果テキスト枠）は省き、画像とボタンだけにする */
+        /* 拡大表示と手札パネルの文字説明は全幅共通で省いてある（基本スタイル側の指定）。
+           ここはPC幅でも同じ見た目を保つための同指定 */
         #overlay-zoom .z-name, #overlay-zoom .z-text{ display:none; }
         #scr-battle .action-panel .ap-name, #scr-battle .action-panel .ap-meta, #scr-battle .action-panel .ap-text{ display:none; }
         /* PC：手札のアクションは画面下部シートではなく、クリックしたカードの隣に出すポップオーバー。
@@ -11528,7 +11532,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         }
         const zoomB = document.createElement("button");
         zoomB.className = "fx-opt";
-        zoomB.innerHTML = "<b>カードを拡大して見る</b><span>カード画像と効果テキストを大きく表示する</span>";
+        zoomB.innerHTML = "<b>カードを拡大して見る</b><span>カード画像を大きく表示する</span>";
         zoomB.addEventListener("click", function(){ showZoom(h.name); });
         box.appendChild(zoomB);
         const close = document.createElement("button");
