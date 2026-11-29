@@ -6326,8 +6326,8 @@ log("「クララ・ヨゼフィーネ・シューマン」の能力：「クラ
 renderBattle();
 }
 }
-}
 if (effTrait(sideKey, inst) === "美術") await saikakuTrigger();
+}
 // 緑：ハイケイが戦場に置かれたときの執筆見守り ※fireOnHaikeiPlace から呼ばれる（配置カウンタはそちらで更新）
 async function greenHaikeiWatchers(sideKey, h){
 const G = S.G; if (!G || G.over || abilitiesBlocked() || shuppitsuBlocked()) return;
