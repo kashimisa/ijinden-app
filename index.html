@@ -823,17 +823,24 @@
          行の高さを中身（カードの有無・枚数・墓地の名前表示など）で決めると、カードが出る前と
          出たあとでゾーンのスペースがガクガク変わるため、行は常に同じ寸法に保ち、
          余った縦はマットの余白として下に残る。相手側は行の並び（魔力→ガーディアン→イジン）に合わせて固定する */
-      #scr-battle .side-grid{ flex:1; min-height:0; min-width:0; gap:1px; align-content:start; grid-template-columns:42px minmax(0,1fr) 62px; grid-template-rows:calc(var(--ijinW) * 1.396 + 24px) calc(var(--guardW) * 1.396 + 14px) calc(var(--marW) * 1.396 + 14px); }
-      #scr-battle .side-box.opp .side-grid{ grid-template-columns:62px minmax(0,1fr) 42px; grid-template-rows:calc(var(--marW) * 1.396 + 14px) calc(var(--guardW) * 1.396 + 14px) calc(var(--ijinW) * 1.396 + 24px); }
+      #scr-battle .side-grid{ flex:1; min-height:0; min-width:0; gap:1px; align-content:start; grid-template-columns:42px minmax(0,1fr) 62px; grid-template-rows:calc(var(--ijinW) * 1.396 + 28px) calc(var(--guardW) * 1.396 + 18px) calc(var(--marW) * 1.396 + 18px); }
+      #scr-battle .side-box.opp .side-grid{ grid-template-columns:62px minmax(0,1fr) 42px; grid-template-rows:calc(var(--marW) * 1.396 + 18px) calc(var(--guardW) * 1.396 + 18px) calc(var(--ijinW) * 1.396 + 28px); }
       #scr-battle .zone{ gap:4px; min-height:0; }
-      /* カードサイズは画面の高さ（dvh）連動の変数で決める：縦が短い画面でも全カードがゾーン内に収まる寸法にする。
-         イジン＝大きめ／ガーディアン＝小さめ／魔力＝中間。ゾーンの min-height はカード実寸＋余白で確保し、切れ・はみ出しを防ぐ */
+      /* カードサイズは「画面の高さから固定部分を引いた残り」を両陣地で分け合う予算方式で決める。
+         以前は dvh の割合（9dvh 等）だけで決めていたため、ヘッダー・ティッカー・手札ドック・
+         陣地上部バー等の固定高さ（合計約388px）を引いておらず、縦の短い端末では両陣地の
+         合計が 100dvh を超えて陣地（overflow:hidden）の下端で最終段が切れていた。
+         特に相手陣地は最終段がイジン列なので、敵イジンの下端（パワー表示）が見えなくなっていた。
+         --fitU は「カード幅1単位ぶんの px」：幅比 9 : 5.7 : 6.6（合計21.3単位）のカード高さ
+         合計（×1.396）が両陣地ぶん（×2）でちょうど残り高さに収まるよう逆算している。
+         イジン＝大きめ／ガーディアン＝小さめ／魔力＝中間。ゾーン行はカード実寸＋余白で確保する */
       #scr-battle{
-        --ijinW:clamp(46px, 9dvh, 76px);
-        --guardW:clamp(34px, 5.7dvh, 48px);
-        --marW:clamp(38px, 6.6dvh, 56px);
+        --fitU:calc((100dvh - 388px) / 59.46);
+        --ijinW:clamp(34px, calc(var(--fitU) * 9), 76px);
+        --guardW:clamp(27px, calc(var(--fitU) * 5.7), 48px);
+        --marW:clamp(29px, calc(var(--fitU) * 6.6), 56px);
       }
-      #scr-battle .ijin-zone{ max-height:none; overflow-x:auto; overflow-y:hidden; min-width:0; padding:16px 6px 6px; min-height:calc(var(--ijinW) * 1.396 + 22px); align-items:center; scrollbar-width:thin; scrollbar-color:rgba(217,171,60,.65) rgba(0,0,0,.25); }
+      #scr-battle .ijin-zone{ max-height:none; overflow-x:auto; overflow-y:hidden; min-width:0; padding:16px 6px 8px; min-height:calc(var(--ijinW) * 1.396 + 22px); align-items:center; scrollbar-width:thin; scrollbar-color:rgba(217,171,60,.65) rgba(0,0,0,.25); }
       #scr-battle .ijin-zone::-webkit-scrollbar{ height:6px; }
       #scr-battle .ijin-zone::-webkit-scrollbar-thumb{ background:rgba(217,171,60,.65); border-radius:99px; }
       #scr-battle .ijin-zone::-webkit-scrollbar-track{ background:rgba(0,0,0,.25); border-radius:99px; }
@@ -1039,7 +1046,7 @@
       #scr-battle .hand-zone .mini.back{ width:52px; flex:none; }
       /* カードサイズは dvh 連動変数（--ijinW 等）で高さに追従させるため、ブレークポイントでの段階縮小は廃止 */
       /* 防御中はバナーのぶん変数を少し絞って1画面に収める */
-      #scr-battle.def-mode{ --ijinW:clamp(40px, 7.4dvh, 62px); --guardW:clamp(30px, 4.8dvh, 40px); --marW:clamp(34px, 5.4dvh, 46px); }
+      #scr-battle.def-mode{ --fitU:calc((100dvh - 456px) / 59.46); --ijinW:clamp(32px, calc(var(--fitU) * 9), 62px); --guardW:clamp(26px, calc(var(--fitU) * 5.7), 40px); --marW:clamp(28px, calc(var(--fitU) * 6.6), 46px); }
       #scr-battle.def-mode .ijin-zone, #scr-battle.def-mode .guardian-zone, #scr-battle.def-mode .maryoku-zone, #scr-battle.def-mode .haikei-zone{ padding-top:12px; }
       /* 横スクロール化で overflow が hidden になったぶん、イジン列だけは番号バッジ（上 -9px）が切れない余白を保つ */
       #scr-battle.def-mode .ijin-zone{ padding-top:16px; }
@@ -13524,9 +13531,13 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
             if (availG > (wideG ? 30 : 60)){
               // PC（幅広画面）では上限と高さ割合を引き上げて大きく見せる（帯の高さに収まる範囲で計算）
               const capG = Math.max(28, Math.min(window.innerWidth >= 1600 ? 124 : wideG ? 112 : 48, Math.floor(window.innerHeight * (wideG ? ((G.mode === "defense" || G.mode === "resolvePick") ? 0.095 : 0.108) : ((G.mode === "defense" || G.mode === "resolvePick") ? 0.048 : 0.057)))));
+              // スマホ幅：ガーディアンもゾーンの実高さに収まる上限を掛ける（イジンと同じ見切れ対策。
+              // 裏面カードの縦横比は 1080/829 ≒ 1.303、ゾーンの上下パディング＋枠線ぶんを差し引く）
+              let capFitG = capG;
+              if (!wideG){ const fitG = Math.floor((gzone.clientHeight - 18) / 1.303); if (fitG >= 24) capFitG = Math.max(24, Math.min(capG, fitG)); }
               const nG = side.guardians.length;
               // PCではガーディアンは左帯に縦一列なので、幅は体数で割らず帯の幅いっぱいにする
-              let wg = wideG ? Math.min(capG, availG) : Math.min(capG, Math.floor((availG + 10 * (nG - 1)) / nG));
+              let wg = wideG ? Math.min(capG, availG) : Math.min(capFitG, Math.floor((availG + 10 * (nG - 1)) / nG));
               wg = Math.max(26, wg);
               gzone.querySelectorAll(".mini.guardian").forEach(function(el){ el.style.width = wg + "px"; });
               gzone.style.setProperty("--guardW", wg + "px");
@@ -13611,7 +13622,12 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           if (side.field.length){
             // PC（幅広画面）では横長バンドレイアウトぶん上限と高さ割合を引き上げて大きく見せる（帯の高さに収まる範囲で計算）
             const wideW = window.innerWidth >= 1024;
-            const w = Math.max(38, Math.min(window.innerWidth >= 1600 ? 196 : wideW ? 176 : 76, Math.floor(window.innerHeight * (wideW ? ((G.mode === "defense" || G.mode === "resolvePick") ? 0.148 : 0.172) : ((G.mode === "defense" || G.mode === "resolvePick") ? 0.074 : 0.09)))));
+            let w = Math.max(38, Math.min(window.innerWidth >= 1600 ? 196 : wideW ? 176 : 76, Math.floor(window.innerHeight * (wideW ? ((G.mode === "defense" || G.mode === "resolvePick") ? 0.148 : 0.172) : ((G.mode === "defense" || G.mode === "resolvePick") ? 0.074 : 0.09)))));
+            // スマホ幅：ゾーンの実高さ（グリッド行）から逆算した上限も掛ける。innerHeight 割合の
+            // 概算だけだと縦の短い端末でカードがゾーンより大きくなり、相手陣地の最終段（イジン）の
+            // 下端が陣地の枠（overflow:hidden）で切れてパワーが読めなかった。行にはゾーンの
+            // 上下パディング（16+8）と枠線（3px）ぶんを差し引いて確実に収まる幅にする
+            if (!wideW){ const fitW = Math.floor((izone.clientHeight - 28) / 1.396); if (fitW >= 26) w = Math.max(26, Math.min(w, fitW)); }
             const sm = Math.round(w * 0.21);
             izone.querySelectorAll(".mini").forEach(function(el, idx){
               el.style.width = w + "px";
