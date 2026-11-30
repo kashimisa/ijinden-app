@@ -748,6 +748,9 @@
         position:absolute; left:0; bottom:0; background:rgba(10,8,18,.82); color:#ffd94d;
         font-size:.58rem; font-weight:900; padding:2px 5px; border-radius:0 6px 0 0; z-index:2;
       }
+      /* マイナスパワー（マキャヴェッリ等の低下を受けている状態）は赤系にして、
+         符号の見落としで「上がっている」と誤読されないようにする */
+      .mini .pow-chip.neg{ background:rgba(74,16,10,.93); color:#ff9d87; box-shadow:inset 0 0 0 1px rgba(255,120,90,.6); }
       .hand-card.has-img{ padding:0; overflow:hidden; background:#20242e; width:70px; aspect-ratio:563/786; position:relative; }
       .hand-card.has-img img.ci{ width:100%; height:100%; object-fit:cover; display:block; }
       .hand-card .pow-chip{ position:absolute; left:0; bottom:0; background:rgba(10,8,18,.82); color:#ffd94d; font-size:.58rem; font-weight:900; padding:2px 5px; border-radius:0 6px 0 0; z-index:2; }
@@ -9503,7 +9506,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           const foeW = (side === S.G.P) ? S.G.C : S.G.P;
           if (foeW.field.some(function(f){ return f.name === "和宮" && !f.faceDown; }) &&
               (side.grave.some(function(g){ return g.name === card.name; }) || foeW.grave.some(function(g){ return g.name === card.name; }))){
-            return { ok: false, colorOk: colorOk, levelSum: mi.levelSum, needLevel: need };
+            return { ok: false, colorOk: colorOk, levelSum: mi.levelSum, needLevel: need, locked: true };
           }
         }
         if (S.G && isHaikeiCard(card)){ // 伊能忠敬：ハイケイ使用に際し、色条件を満たしていなくても使える
@@ -9640,7 +9643,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
       }
       // パワーの内訳（以蔵の相手墓地ボーナス・装備ボーナスをプレイヤーが検算できるように可視化する）
       function powerBreakdown(sideKey, f){
-        const c = CARD[f.name]; if (!c) return { total: 0, base: 0, graveN: 0, graveBonus: 0, bladeBonus: 0 };
+        const c = CARD[f.name]; if (!c) return { total: 0, base: 0, graveN: 0, graveBonus: 0, bladeBonus: 0, tempPow: 0, other: 0 };
         const base = c.power || 0;
         let graveN = 0, graveBonus = 0, bladeBonus = 0;
         const G = S.G;
@@ -9653,12 +9656,20 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           // 装備中のブレイド自身は魔力ゾーンに無いので数えない（ゾーンに残る表向きマリョクだけ）
           bladeBonus = 500 * side.maryoku.filter(function(m){ return m.faceUp && CARD[m.name] && isMaryokuCard(CARD[m.name]); }).length;
         }
-        return { total: base + graveBonus + bladeBonus, base: base, graveN: graveN, graveBonus: graveBonus, bladeBonus: bladeBonus };
+        // 合計は必ず effPower（バトルで実際に使う値）と一致させる。以蔵の墓地ボーナスと
+        // ブレイド以外の増減（政子・天守閣などの常時効果、黄金時代などの低下、一時修正）は
+        // 「その他」にまとめて、内訳の合計が実効パワーと食い違わないようにする
+        const total = effPower(sideKey, f);
+        const tempPow = f.tempPow || 0;
+        const other = total - base - graveBonus - bladeBonus - tempPow;
+        return { total: total, base: base, graveN: graveN, graveBonus: graveBonus, bladeBonus: bladeBonus, tempPow: tempPow, other: other };
       }
       function breakdownText(bd){
         let s = "素" + bd.base;
         if (bd.graveBonus) s += "＋相手の墓地のイジン" + bd.graveN + "体×2000";
         if (bd.bladeBonus) s += "＋装備ボーナス" + bd.bladeBonus + "（表向きマリョク×500）";
+        if (bd.tempPow) s += "・一時修正" + (bd.tempPow > 0 ? "+" + bd.tempPow : bd.tempPow);
+        if (bd.other) s += "・その他の効果" + (bd.other > 0 ? "+" + bd.other : bd.other);
         return s;
       }
       function canAttack(f, sideKey){
@@ -11704,7 +11715,11 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
       function standEligible(sideKey, m){
         if (m.faceUp || abilitiesBlocked()) return false;
         const c = CARD[m.name];
-        if (!c || c.type !== "I" || !((FX[m.name] && FX[m.name].stand) || (FX3[m.name] && FX3[m.name].stand))) return false;
+        if (!c || c.type !== "I") return false;
+        // スタンド持ちは色ごとのレジストリに分散している（李成桂=FX／セシル=FX2／吉宗・容保=FX3／木戸孝允=FX5／芭蕉=FX6）。
+        // FXとFX3だけを見ると赤・青・緑のスタンドが永久に発動できなくなるため、全レジストリを見る
+        const sfr = FX[m.name] || FX2[m.name] || FX3[m.name] || FX4[m.name] || FX5[m.name] || FX6[m.name];
+        if (!sfr || !sfr.stand) return false;
         const side = S.G[sideKey];
         return side.maryoku.some(function(x){
           return x.faceUp && isMaryokuCard(CARD[x.name]) && colorMatch(c.color, CARD[x.name].color);
@@ -12821,6 +12836,10 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         // 召喚時のレベル低下：葛飾応為（手札のハイケイを墓地に置く）／劉備（自分のイジンを3体まで寝かせる）
         {
           const use0 = canUseCard(P, CARD[P.hand[idx].name]);
+          // 色条件と和宮ロックはレベル不足と違い「補う」手段が無いので、ここで必ず弾く
+          // （ボタンの有効判定だけに頼ると、オンライン対戦でホストが実行する経路をすり抜ける）
+          if (!use0.colorOk){ log("同じ色の表向きマリョクが魔力ゾーンに無いため、召喚できない。", "sys"); renderBattle(); return; }
+          if (use0.locked){ log("「和宮」の効果で、そのカードは手札から使えない。", "sys"); renderBattle(); return; }
           let deficit = Math.max(0, use0.needLevel - use0.levelSum);
           if (deficit > 0 && use0.colorOk && P.hand[idx].name === "葛飾応為"){
             const hks = P.hand.filter(function(x){ return x.uid !== P.hand[idx].uid && isHaikeiCard(CARD[x.name]); });
@@ -12874,6 +12893,9 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         const idx = P.hand.findIndex(function(h){ return h.uid === uid; });
         if (idx < 0) return;
         if (socratesBlocked(G.turn)){ log("「ソクラテス」の効果で、このターンはもうマホウ・ハイケイを使えない。", "sys"); return; }
+        // 使用条件（色・魔力レベル・和宮ロック）はボタン判定だけでなく実行側でも確認する
+        // （オンライン対戦ではホストが相手の操作を実行するため、ここが最後の砦になる）
+        if (!canUseCard(P, CARD[P.hand[idx].name]).ok){ log("色条件か魔力レベルが足りないため、そのハイケイは配置できない。", "sys"); return; }
         const card = P.hand.splice(idx,1)[0];
         P.haikei.push({ uid: card.uid, name: card.name, placedTurnSeq: G.turnSeq });
         noteSpellHaiUse(G.turn);
@@ -12892,6 +12914,8 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         if (P.noMahouSeq === G.turnSeq){ log("「リンボ」の効果で、このターンはマホウを使えない。", "sys"); return; }
         if (socratesBlocked(k)){ log("「ソクラテス」の効果で、このターンはもうマホウ・ハイケイを使えない。", "sys"); return; }
         const card = P.hand[idx], def = CARD[card.name];
+        // 使用条件（色・魔力レベル・和宮ロック）はボタン判定だけでなく実行側でも確認する（ハイケイ配置と同じ理由）
+        if (!canUseCard(P, def).ok){ log("色条件か魔力レベルが足りないため、そのマホウは使えない。", "sys"); return; }
         G.selHandUid = null;
         // タイムディレイション：墓地に行かず魔力ゾーンに裏向きで置き、ターンを終える
         if (def.name === "タイムディレイション"){
@@ -13402,7 +13426,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         if (c.type === "I"){
           const p = (opts.power != null ? opts.power : c.power);
           const diff = p - c.power;
-          powHtml = '<div class="mp">'+p+'<small>'+(diff !== 0 ? " ("+(diff>0?"+":"")+diff+")" : " パワー")+'</small></div>';
+          powHtml = '<div class="mp"'+(p < 0 ? ' style="color:#ff9d87;"' : '')+'>'+p+'<small>'+(diff !== 0 ? " ("+(diff>0?"+":"")+diff+")" : " パワー")+'</small></div>';
         } else {
           powHtml = '<div class="mp" style="color:var(--ink2); font-size:.6rem;">'+c.color+'色</div>';
         }
@@ -13429,9 +13453,10 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           im.addEventListener("error", function(){ div.classList.remove("has-img"); fillMiniText(div, opts); addBadge(); });
           div.appendChild(im);
           if (c.type === "I"){
+            const pv = (opts.power != null ? opts.power : c.power);
             const chip = document.createElement("span");
-            chip.className = "pow-chip";
-            chip.textContent = "P" + (opts.power != null ? opts.power : c.power);
+            chip.className = "pow-chip" + (pv < 0 ? " neg" : "");
+            chip.textContent = "P" + pv;
             div.appendChild(chip);
           }
           addBadge();
@@ -13805,7 +13830,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
             html += "<br>ブロック成立！ 合計パワー（イジン）" + ijinSum + " vs 攻撃 " + aPow + " → " + (ijinSum >= aPow ? "アタッカーを破壊できる" : "アタッカーは戦場に残る");
             if (deadNames.length) html += "<br>破壊される受け側：" + deadNames.join("・");
           }
-          if (abilitiesBlocked() && DEF.maryoku.some(function(m){ return !m.faceUp && CARD[m.name] && CARD[m.name].type === "I" && FX[m.name] && FX[m.name].stand; }))
+          if (abilitiesBlocked() && DEF.maryoku.some(function(m){ if (m.faceUp || !CARD[m.name] || CARD[m.name].type !== "I") return false; const sr = FX[m.name] || FX2[m.name] || FX3[m.name] || FX4[m.name] || FX5[m.name] || FX6[m.name]; return !!(sr && sr.stand); }))
             html += "<br>※太白のピラーの効果でスタンド不可";
           status.innerHTML = html;
         } else {
@@ -13969,7 +13994,35 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         if (window.innerWidth >= 1024){ if (pile.parentNode !== slot) slot.appendChild(pile); }
         else if (pile.parentNode !== band) band.appendChild(pile);
       }
-      window.addEventListener("resize", function(){ if (S.G) syncPcGrave(); });
+      window.addEventListener("resize", function(){ if (S.G){ syncPcGrave(); fitIjinCards(); } });
+      // イジン列のはみ出し補正：描画のたびに実寸を測り、カードの下端（パワーチップ）が
+      // 陣地の枠で切れる場合は、その場でカード幅を縮めて収める。
+      // ゾーン内蔵の概算（innerHeight比＋ゾーン自身の clientHeight）だけでは、ゾーンの
+      // min-height に引きずられて実効の見える範囲より大きく測ってしまうことがあり、
+      // 相手陣地の最終段（イジン）の下端が枠で切れてパワーが読めなかった。
+      // ここでは「陣地の枠の内側に見えている下限」から逆算するので、端末や
+      // ブラウザのツールバーで実効の高さが変わっても追随する（収まっていれば何もしない）
+      function fitIjinCards(){
+        ["cpu", "my"].forEach(function(prefix){
+          const izone = $(prefix + "-ijin"); if (!izone) return;
+          const box = izone.closest ? izone.closest(".side-box") : null; if (!box) return;
+          const minis = izone.querySelectorAll(".mini"); if (!minis.length) return;
+          const zr = izone.getBoundingClientRect(), br = box.getBoundingClientRect();
+          if (!zr.height || !br.height) return;
+          // 見える下限：ゾーン下端と、陣地の下端（下パディング9px＋枠1.5pxぶんを引いた位置）のうち小さい方
+          const roomBottom = Math.min(zr.bottom, br.bottom - 11);
+          const availH = roomBottom - zr.top - 27; // ゾーンの上下パディング16+8と枠3pxぶんを差し引く
+          if (availH < 30) return;
+          let target = null;
+          minis.forEach(function(el){ if (!target && !el.classList.contains("sleeping")) target = el; });
+          if (!target) target = minis[0];
+          const r = target.getBoundingClientRect();
+          if (!r.height || r.height <= availH + 1) return;
+          const newW = Math.max(26, Math.floor(availH / 1.396));
+          minis.forEach(function(el){ el.style.width = newW + "px"; });
+          izone.style.setProperty("--ijinW", newW + "px");
+        });
+      }
       function renderBattle(){
         if (S.G && !S.G.over){ sweepEquips("P"); sweepEquips("C"); } // 戦場を離れたイジンの装備は魔力ゾーンへ戻す
         const G = S.G; if (!G) return;
@@ -14054,6 +14107,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         }
         syncTicker();
         renderLog();
+        fitIjinCards(); // イジン列が陣地の枠からはみ出していたら実測で縮めて収める（相手陣地の最終段対策）
         // オンライン対戦：ホストは描画のたびに最新状態をゲストへ送り、ゲストは防御の割り当て変更をホストへ送る
         if (S.gameMode === "online"){
           if (NET.isHost()) NET.queueState();
