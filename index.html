@@ -2500,6 +2500,17 @@
         const pick = await fxPickOne(sideKey, title, body, list);
         if (!pick || pick.skip) return null;
         await processDestruction([{ sideKey: pick.k, kind: pick.kind, uid: pick.inst.uid }]);
+        // 破壊が実際に成立したときだけ結果をログに残す（保護されて残った場合は残らない）。
+        // ここでログが無いと、頼朝・為朝・グラッドストン・キリング等の効果が
+        // 「発動しなかった」ように見えてしまう（呼び出し側で事前ログを出さない効果が多いため）
+        const tgtSide = S.G && S.G[pick.k];
+        const stillThere = !!tgtSide && (
+          (pick.kind === "ijin" && tgtSide.field.some(function(x){ return x.uid === pick.inst.uid; })) ||
+          (pick.kind === "haikei" && tgtSide.haikei.some(function(x){ return x.uid === pick.inst.uid; })) ||
+          (pick.kind === "guardian" && tgtSide.guardians.some(function(x){ return x.uid === pick.inst.uid; })));
+        if (!stillThere){
+          log(title + "：" + (pick.kind === "guardian" ? "ガーディアンを破壊した。" : "「" + pick.inst.name + "」を破壊した。"));
+        }
         renderBattle();
         return pick;
       }
@@ -3293,7 +3304,7 @@ renderBattle();
           onAttacker: async function(k, inst){
             const cands = foeHaikeiCands(k); if (!cands.length) return;
             const pick = await fxPickOne(k, "「藤原純友」の能力【航海】", "アタッカーになったとき、相手の戦場のハイケイ1つを破壊する。", cands);
-            if (pick){ await processDestruction([{ sideKey: pick.k, kind: "haikei", uid: pick.inst.uid }]); renderBattle(); }
+            if (pick){ await processDestruction([{ sideKey: pick.k, kind: "haikei", uid: pick.inst.uid }]); if (!S.G[pick.k].haikei.some(function(x){ return x.uid === pick.inst.uid; })) log("「藤原純友」の能力【航海】：「" + pick.inst.name + "」を破壊した。"); renderBattle(); }
           } },
         "徳川家康": { st: "ok", legacy: "draw",
           onSummon: async function(k, inst){ S.G[k].summonRights += 1; log("「徳川家康」の能力：イジン召喚権+1した。"); renderBattle(); } },
@@ -3446,6 +3457,7 @@ renderBattle();
               const pick = await fxPickOne(k, "「アレクサンドロス大王」の能力", "アタッカー1体につき、相手の戦場のハイケイ1つを破壊する（残り" + n + "つ）。", cands);
               if (!pick) break;
               await processDestruction([{ sideKey: pick.k, kind: "haikei", uid: pick.inst.uid }]);
+              if (!S.G[pick.k].haikei.some(function(x){ return x.uid === pick.inst.uid; })) log("「アレクサンドロス大王」の能力：「" + pick.inst.name + "」を破壊した。");
               renderBattle(); n--;
             }
           } },
