@@ -7957,6 +7957,10 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           if (c.color === color || (c.color.length > 1 && c.color.indexOf(color) >= 0)) set.set(c.name, c);
         });
         (APPDATA.recommended[color] || []).forEach(function(n){ if (CARD[n]) set.set(n, CARD[n]); });
+        // ヒエロスガモスは実カードに5種の印刷（赤黄・赤緑・青緑・青紫・黄紫）があり、
+        // どの色にもその色を含む印刷が存在する。アプリの収録は青紫版1種のみだが、
+        // 単色デッキでも候補に出るよう全色のプールに入れる（同名4枚までの制限は従来どおり）。
+        if (CARD["ヒエロスガモス"]) set.set("ヒエロスガモス", CARD["ヒエロスガモス"]);
         const arr = Array.from(set.values());
         arr.sort(function(x,y){
           const o = {"I":0,"M":1,"S":2};
