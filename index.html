@@ -2949,8 +2949,10 @@
         if (abilitiesBlocked()) return;
         await busotennDrain();
         await newEndPhaseTriggers(k);
-        const nobu = sd.field.find(function(f){ return f.name === "織田信長" && f.sleeping; });
-        if (nobu){
+        // 織田信長：自分のエンドフェイズ開始時、寝ている信長はすべて破壊される
+        // （複数体いる場合は1体ずつ全員。能力を失っている信長は発動しない）
+        const nobus = sd.field.filter(function(f){ return f.name === "織田信長" && f.sleeping && !abilitiesLost(k, f); });
+        for (const nobu of nobus){
           log("「織田信長」の能力：自分のエンドフェイズ開始時、寝ているため破壊される。");
           await processDestruction([{ sideKey: k, kind: "ijin", uid: nobu.uid }]);
           if (G.over) return;
@@ -3047,7 +3049,7 @@
       async function rekkaActivate(defKey){
         const G = S.G; if (!G || G.over || G.rekkaBusy) return;
         const D = G[defKey], foeK = foeKeyOf(defKey), foe = G[foeK];
-        const rk = D.maryoku.find(function(m){ return m.name === "遁甲式烈火"; });
+        const rk = D.maryoku.find(function(m){ return m.name === "遁甲式烈火" && !m.faceUp; });
         if (!rk || !D.guardians.length) return;
         if (abilitiesBlocked()){ if (isHuman(defKey)) await fxInfo("「遁甲式烈火」は発動できない", "ピラーの効果で、戦場と魔力ゾーンの能力は発動できない。", defKey); return; }
         G.rekkaBusy = true;
@@ -5381,7 +5383,7 @@ renderBattle();
         const G = S.G; if (!G || abilitiesBlocked()) return;
         if (inDefense && G.mode !== "defense") return;
         const D = G[defKey];
-        const mz = D.maryoku.find(function(m){ return m.name === "遁甲式水鏡"; });
+        const mz = D.maryoku.find(function(m){ return m.name === "遁甲式水鏡" && !m.faceUp; });
         if (!mz || !D.guardians.length) return;
         mz.faceUp = true;
         let g = D.guardians[0];
@@ -6704,7 +6706,7 @@ async function mokurenActivate(defKey, inDefense){
 const G = S.G; if (!G || abilitiesBlocked()) return;
 if (inDefense && G.mode!== "defense") return;
 const D = G[defKey];
-const mz = D.maryoku.find(function(m){ return m.name === "遁甲式木蓮";});
+const mz = D.maryoku.find(function(m){ return m.name === "遁甲式木蓮" && !m.faceUp;});
 if (!mz ||!D.guardians.length) return;
 mz.faceUp = true;
 let g = D.guardians[0];
@@ -9532,6 +9534,10 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         return { ok: colorOk && mi.levelSum >= need, colorOk: colorOk, levelSum: mi.levelSum, needLevel: need };
       }
       function isMaryokuCard(c){ return c.type === "M" || c.dtype === "マリョク"; }
+      // 遁甲式（烈火・水鏡・木蓮）：「魔力ゾーンのこれを表にして発動できる」マリョク。
+      // 効果は裏向きの間だけ発動できるので、マリョク配置では種別にかかわらず裏向きで置く
+      // （表向きで置くと発動条件を永遠に満たせず、ただの置物になる）。
+      function isSetMaryoku(name){ const c = CARD[name]; return !!c && isMaryokuCard(c) && (c.text || "").indexOf("魔力ゾーンのこれを表にして発動") >= 0; }
       function isMahouCard(c){ return c.dtype === "マホウ"; }
       function isHaikeiCard(c){ return c.dtype === "ハイケイ"; }
 
@@ -11995,11 +12001,12 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           }
           if (idx < 0) break;
           const card = C.hand.splice(idx,1)[0];
-          // 【配置の不変条件】表裏はカード種別だけで決まる：
-          //   マリョク種別（type "M" / dtype「マリョク」）→ 必ず表向き（faceUp=true）
-          //   それ以外 → 裏向き。裏向きになるのは上の分岐で「レベル確保（needMore）」か
-          //   見習いの無駄置き（noviceWaste）のときだけ＝非マリョクしか選ばれていない。
-          let faceUp = isMaryokuCard(CARD[card.name]);
+          // 【配置の不変条件】表裏はカード種別で決まる：
+          //   マリョク種別（type "M" / dtype「マリョク」）→ 原則として表向き（faceUp=true）
+          //   ただし遁甲式（烈火・水鏡・木蓮）は「表にして発動」する効果のため裏向きで置く
+          //   （isSetMaryoku）。それ以外 → 裏向き。非マリョクが裏向きになるのは上の分岐で
+          //   「レベル確保（needMore）」か見習いの無駄置き（noviceWaste）のときだけ。
+          let faceUp = isMaryokuCard(CARD[card.name]) && !isSetMaryoku(card.name);
           // エカチェリーナ2世：CPUの魔力ゾーンに3つ以上ある間、CPUは表向きでマリョク配置できない（裏向きで置く）
           if (faceUp && C.maryoku.length >= 3 && G.P.field.some(function(f){ return f.name === "エカチェリーナ2世" && !f.faceDown; })){
             faceUp = false;
@@ -12822,7 +12829,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         const idx = P.hand.findIndex(function(h){ return h.uid === uid; });
         if (idx < 0 || P.maryokuRights <= 0) return;
         const card = P.hand[idx];
-        const faceUp = isMaryokuCard(CARD[card.name]);
+        const faceUp = isMaryokuCard(CARD[card.name]) && !isSetMaryoku(card.name); // 遁甲式は裏向きで置く（表にして発動する効果のため）
         // エカチェリーナ2世：自分の魔力ゾーンにマリョクが3つ以上ある間、相手は表向きでマリョク配置できない
         if (faceUp && P.maryoku.length >= 3 && G[foeKeyOf(k)].field.some(function(f){ return f.name === "エカチェリーナ2世" && !f.faceDown; })){
           log("「エカチェリーナ2世」の効果で、魔力ゾーンに3つ以上ある間は表向きでマリョク配置できない。", "sys");
@@ -13082,11 +13089,16 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         }
         if (chosen.length === 1){
           const atk = chosen[0];
-          if (ATK.field.some(function(f){ return f.name === "栄西" && !f.faceDown; }) && !abilitiesLost(atkKey, atk)){
+          // 能力喪失の判定は「アタッカー」ではなく能力の持ち主（栄西／道元自身）を見る：
+          // アタッカーが能力を失っていても栄西の効果は発動し、逆に栄西自身が能力を
+          // 失っている（ドビュッシー等）ときは発動しない、が公式の扱い。
+          const eisai = ATK.field.find(function(f){ return f.name === "栄西" && !f.faceDown; });
+          if (eisai && !abilitiesLost(atkKey, eisai)){
             atk.dpTempSeq = G.turnSeq;
             log("「栄西」の能力：1体だけでアタックしたので、「" + atk.name + "」はこのターン「ダブルプレッシャー」を得た。");
           }
-          if (ATK.field.some(function(f){ return f.name === "道元" && !f.faceDown; }) && !abilitiesLost(atkKey, atk)){
+          const dogen = ATK.field.find(function(f){ return f.name === "道元" && !f.faceDown; });
+          if (dogen && !abilitiesLost(atkKey, dogen)){
             const n = DEF.field.length;
             if (n > 0){ atk.tempPow = (atk.tempPow || 0) + 3000 * n; log("「道元」の能力：1体だけでアタックしたので、「" + atk.name + "」はこのターン「アタック+" + (3000 * n) + "」を得た（相手のイジン" + n + "体）。"); }
           }
