@@ -276,6 +276,8 @@
       #box-player .mini.attacker{ translate:0 -7px; }
       .mini.blocking{ box-shadow:0 0 0 2.5px var(--good); border-color:var(--good); }
       .mini .blk-badge{ position:absolute; top:-7px; right:-6px; background:var(--good); color:#fff; font-size:.55rem; font-weight:900; border-radius:999px; padding:2px 6px; z-index:2; }
+      .mini .lost-badge{ position:absolute; bottom:-7px; left:-6px; background:#3d3d4d; color:#fff; font-size:.55rem; font-weight:900; border-radius:999px; padding:2px 6px; z-index:2; border:1px solid rgba(255,255,255,.65); }
+      .mini.lost{ filter:saturate(.45) brightness(.94); }
       .mini .atk-badge{ position:absolute; top:-7px; left:-6px; background:#d9ab3c; color:#2a1e00; font-size:.55rem; font-weight:900; border-radius:999px; padding:2px 6px; z-index:2; border:1px solid #fff3cf; }
       .mini .slp-badge{ position:absolute; top:-7px; left:-6px; background:#5a6274; color:#fff; font-size:.55rem; font-weight:900; border-radius:999px; padding:2px 6px; z-index:2; }
       .mini.back{
@@ -2588,7 +2590,7 @@
         if (c.color.indexOf("赤") < 0){
           for (const k of ["P","C"]){
             const s = G[k];
-            if (s.field.some(function(f){ return f.name === "島津久光"; }) && !s.kogetsuUsed){
+            if (ijinActive(k, "島津久光") && !s.kogetsuUsed){
               s.kogetsuUsed = true;
               await drawCards(k, 1);
               log("「島津久光」の能力：赤でないイジンが戦場に置かれたので、" + whoName(k) + "は1ドローした。");
@@ -2637,19 +2639,19 @@
       async function fireOnHaikeiPlace(sideKey, h){
         const G = S.G; if (!G || G.over || abilitiesBlocked()) return;
         // 新井白石：ハイケイが相手の戦場に置かれる際、そのハイケイは寝ている状態で置かれる（寝ている相手ハイケイは能力すべてを失う）
-        if (G[foeKeyOf(sideKey)].field.some(function(f){ return f.name === "新井白石" && !f.faceDown; }) && !h.sleeping){
+        if (ijinActive(foeKeyOf(sideKey), "新井白石") && !h.sleeping){
           h.sleeping = true;
           log("「新井白石」の能力：ハイケイ「" + h.name + "」は寝ている状態で戦場に置かれた（能力すべてを失う）。");
         }
         // 曹丕【執筆】：ハイケイが戦場に置かれたとき、戦場のイジンはこのターンの間「色：黄」を得る
-        if (["P","C"].some(function(k){ return G[k].field.some(function(f){ return f.name === "曹丕" && !f.faceDown; }); }) && !["P","C"].some(function(k){ return G[k].field.some(function(f){ return (f.name === "始皇帝" || f.name === "裴松之") && !f.faceDown; }); })){
+        if (["P","C"].some(function(k){ return ijinActive(k, "曹丕"); }) && !["P","C"].some(function(k){ return G[k].field.some(function(f){ return (f.name === "始皇帝" || f.name === "裴松之") && !f.faceDown; }); })){
           G.yellowGrantSeq = G.turnSeq;
           log("「曹丕」の能力【執筆】：戦場のイジンはこのターンの間「色：黄」を得た。");
         }
         // 裴松之【執筆】：戦場の「執筆」を持つカード1つにつき1体まで、相手のイジン1体を手札に戻す（自身の執筆は裴松之の封じ対象外）
         for (const k of ["P","C"]){
           const s = G[k];
-          if (!s.field.some(function(f){ return f.name === "裴松之" && !f.faceDown; })) continue;
+          if (!ijinActive(k, "裴松之")) continue;
           let shupCount = 0;
           ["P","C"].forEach(function(k2){ G[k2].field.forEach(function(f){ if (!f.faceDown && hasKeyword(f.name, "執筆")) shupCount++; }); G[k2].haikei.forEach(function(hh){ if (!hh.faceDown && hasKeyword(hh.name, "執筆")) shupCount++; }); });
           const fk = foeKeyOf(k), foe = G[fk];
@@ -2674,7 +2676,7 @@
         }
         for (const k of ["P","C"]){
           const s = G[k];
-          if (s.field.some(function(f){ return f.name === "藤原頼通"; }) && !shuppitsuBlocked()){
+          if (ijinActive(k, "藤原頼通") && !shuppitsuBlocked()){
             const lv = CARD[h.name].level;
             const cands = (graveToHandBlocked(k) || graveMahouLocked()) ? [] : s.grave.filter(function(g){ return isMahouCard(CARD[g.name]) && CARD[g.name].level <= lv; });
             if (cands.length){
@@ -2703,7 +2705,7 @@
           }
         }
         // ジェーン・オースティン【執筆】：ハイケイが自分の戦場に置かれるたび、相手のイジン1体をその持ち主の山札の下に戻す
-        if (G[sideKey].field.some(function(f){ return f.name === "ジェーン・オースティン" && !f.faceDown; }) && !shuppitsuBlocked()){
+        if (ijinActive(sideKey, "ジェーン・オースティン") && !shuppitsuBlocked()){
           const fk = foeKeyOf(sideKey), foe = G[fk];
           if (foe.field.length){
             let tp = foe.field.slice().sort(function(a, b){ return effPower(fk, b) - effPower(fk, a); })[0];
@@ -2725,7 +2727,7 @@
         // 滝沢馬琴【執筆】：黄のハイケイが戦場に置かれるたび、その持ち主が1ドローする
         if (placedC && (placedC.color || "").indexOf("黄") >= 0){
           for (const k of ["P","C"]){
-            if (G[k].field.some(function(f){ return f.name === "滝沢馬琴"; }) && !shuppitsuBlocked()){
+            if (ijinActive(k, "滝沢馬琴") && !shuppitsuBlocked()){
               await drawCards(k, 1);
               log("「滝沢馬琴」の能力【執筆】：黄のハイケイが戦場に置かれたので、" + whoName(k) + "は1ドローした。");
               renderBattle();
@@ -2735,7 +2737,7 @@
         // メアリー・ゴドウィン・シェリー【執筆】（ターンに1回）：置かれたハイケイと相手のパワー5000以下のイジン1体を破壊
         for (const k of ["P","C"]){
           const s = G[k];
-          if (!s.field.some(function(f){ return f.name === "メアリー・ゴドウィン・シェリー"; })) continue;
+          if (!ijinActive(k, "メアリー・ゴドウィン・シェリー")) continue;
           if (shuppitsuBlocked()) continue; // 始皇帝／カルヴァン：「執筆」は発動しない
           if (s.sherrySeq === G.turnSeq) continue;
           const foeK2 = foeKeyOf(k);
@@ -2890,7 +2892,7 @@
         await greenMainStarters(k); // 緑の開始時（春日局／冨嶽三十六景／阿弥陀堂／大日本沿海輿地全図）
         await newMainStarters(k);
         await busotennDrain();
-        const nene = sd.field.find(function(f){ return f.name === "ねね"; });
+        const nene = sd.field.find(function(f){ return f.name === "ねね" && !abilitiesLost(k, f); });
         if (!nene) return;
         const cands = sd.hand.filter(function(h){ return CARD[h.name].type === "I" && CARD[h.name].color.indexOf("赤") >= 0 && CARD[h.name].level <= 5; });
         if (!cands.length) return;
@@ -2920,7 +2922,7 @@
       async function attackDeclaredWatchers(atkKey, attackers){
         const G = S.G; if (!G || G.over || abilitiesBlocked()) return;
         const sd = G[atkKey];
-        if (attackers.length === 1 && CARD[attackers[0].name].level >= 6 && sd.field.some(function(f){ return f.name === "大久保利通"; })){
+        if (attackers.length === 1 && CARD[attackers[0].name].level >= 6 && ijinActive(atkKey, "大久保利通")){
           attackers[0].ubTemp = true;
           log("「大久保利通」の能力：「" + attackers[0].name + "」はこのターン「イジンにブロックされない」を得た。");
         }
@@ -2937,7 +2939,7 @@
         }
         // フェルセン：相手の「即応」を持つイジンがアタッカーになったとき、これを起こす
         const defK2 = foeKeyOf(atkKey);
-        const fel = G[defK2].field.find(function(f){ return f.name === "ハンス・アクセル・フォン・フェルセン" && f.sleeping; });
+        const fel = G[defK2].field.find(function(f){ return f.name === "ハンス・アクセル・フォン・フェルセン" && f.sleeping && !abilitiesLost(defK2, f); });
         if (fel && attackers.some(function(a){ return hasKwEff(atkKey, a, "即応"); })){
           fel.sleeping = false;
           log("「フェルセン」の能力：相手の「即応」イジンがアタッカーになったので、「フェルセン」は起きた。");
@@ -2964,7 +2966,7 @@
           await processDestruction([{ sideKey: k, kind: "ijin", uid: nobu.uid }]);
           if (G.over) return;
         }
-        if (sd.field.some(function(f){ return f.name === "ベンジャミン・ディズレーリ"; })){
+        if (ijinActive(k, "ベンジャミン・ディズレーリ")){
           const cands = sd.field.filter(function(f){ return CARD[f.name].level <= 3; });
           if (cands.length){
             let pick = null;
@@ -5112,6 +5114,16 @@ renderBattle();
         if ((c.color || "").indexOf("赤") < 0 || c.level > 3) return false;
         return G[foeKeyOf(k)].field.some(function(x){ return x.name === "クロード・アシル・ドビュッシー" && !x.faceDown; });
       }
+      // 戦場のイジンが「能力すべてを失う」効果を受けていないか（名前で判定）。
+      // レジストリ経由の onSummon／onAttacker／onDestroyed とキーワードは abilitiesLost を直接見ていたが、
+      // 見守り・メインフェイズ／エンドフェイズ開始時・配置時などのハードコードされた発動型能力は
+      // abilitiesBlocked（ピラー）しか見ておらず、福沢諭吉（とドビュッシー／モーツァルト／小林虎三郎／
+      // 藤原不比等）の能力喪失が効かずに発動してしまっていた不具合の修正。以後の見守り判定はこれを使う
+      function ijinActive(k, name){
+        const G = S.G; if (!G || !G[k]) return false;
+        const inst = G[k].field.find(function(f){ return f.name === name && !f.faceDown; });
+        return !!inst && !abilitiesLost(k, inst);
+      }
       // 始皇帝／ジャン・カルヴァン／裴松之：「執筆」は発動しない（裴松之自身の「執筆」は発動する）
       function shuppitsuBlocked(){
         const G = S.G; if (!G) return false;
@@ -5187,7 +5199,7 @@ renderBattle();
       async function noteMaryokuLeft(k){
         const G = S.G; if (!G || G.over || abilitiesBlocked()) return;
         const sd = G[k];
-        if (!sd.field.some(function(f){ return f.name === "エリザベス1世" && !f.faceDown; })) return;
+        if (!ijinActive(k, "エリザベス1世")) return;
         if (sd.elizSeq === G.turnSeq) return;
         const fk = foeKeyOf(k);
         const targets = G[fk].field.filter(function(f){ return effPower(fk, f) <= 3000; });
@@ -5211,7 +5223,7 @@ renderBattle();
         const G = S.G; if (!G || G.over || abilitiesBlocked()) return;
         for (const k of ["P","C"]){
           const sd = G[k];
-          if (!sd.field.some(function(f){ return f.name === "松平定信" && !f.faceDown; })) continue;
+          if (!ijinActive(k, "松平定信")) continue;
           if (sd.sadanobuSeq === G.turnSeq) continue;
           if (!sd.deck.length) continue;
           sd.sadanobuSeq = G.turnSeq;
@@ -5225,7 +5237,7 @@ renderBattle();
       async function noteGraveLeft(k){
         const G = S.G; if (!G || G.over || abilitiesBlocked()) return;
         const sd = G[k];
-        if (!sd.field.some(function(f){ return f.name === "親鸞" && !f.faceDown; })) return;
+        if (!ijinActive(k, "親鸞")) return;
         let go = !isHuman(k);
         if (isHuman(k)){ const p = await fxChoose("「親鸞」の能力", "自分のカードが墓地を離れた。1ドローできる。ドローする？", [{ label: "1ドローする" }, { label: "ドローしない" }], k); go = (p === 0); }
         if (go){ await drawCards(k, 1); log("「親鸞」の能力：カードが墓地を離れたので、1ドローした。"); renderBattle(); }
@@ -5328,7 +5340,7 @@ renderBattle();
         const G = S.G; if (!G || G.over || abilitiesBlocked() || G.annaBusy) return;
         for (const k of ["P","C"]){
           const sd = G[k];
-          if (!sd.field.some(function(f){ return f.name === "アンナ・パブロワ" && !f.faceDown; })) continue;
+          if (!ijinActive(k, "アンナ・パブロワ")) continue;
           const sleepingN = ["P","C"].reduce(function(n, k2){ return n + G[k2].guardians.filter(function(g){ return g.sleeping; }).length; }, 0);
           if (!sleepingN) continue;
           if (!["P","C"].some(function(k2){ return G[k2].field.length; })) continue;
@@ -5431,13 +5443,13 @@ renderBattle();
         const G = S.G; if (!G || G.over) return;
         const foeK = foeKeyOf(k);
         // グスタフ2世アドルフ：イジンが相手の戦場に置かれる際、寝ている状態で置かれる
-        if (G[foeK].field.some(function(f){ return f.name === "グスタフ2世アドルフ" && !f.faceDown; }) && !inst.sleeping){
+        if (ijinActive(foeK, "グスタフ2世アドルフ") && !inst.sleeping){
           inst.sleeping = true;
           log("「グスタフ2世アドルフ」の能力：「" + inst.name + "」は寝ている状態で戦場に置かれた。");
           renderBattle();
         }
         // 玄宗：イジンが相手の戦場に置かれるたび、山札の上1枚をガーディアンにして置く
-        if (G[foeK].field.some(function(f){ return f.name === "玄宗" && !f.faceDown; })){
+        if (ijinActive(foeK, "玄宗")){
           const sd = G[foeK];
           if (sd.deck.length){
             const c = sd.deck.shift();
@@ -5449,7 +5461,7 @@ renderBattle();
         // エドモンド・カートライト：イジンが戦場に置かれたとき、装備カード1つを手札に戻して1ドローできる
         for (const k2 of ["P","C"]){
           const s = G[k2];
-          if (!s.field.some(function(f){ return f.name === "エドモンド・カートライト" && !f.faceDown; })) continue;
+          if (!ijinActive(k2, "エドモンド・カートライト")) continue;
           const equipped = [];
           ["P","C"].forEach(function(k3){ G[k3].field.forEach(function(f){ if (f.equipUid) equipped.push({ k: k3, f: f }); }); });
           if (!equipped.length) continue;
@@ -5539,13 +5551,13 @@ renderBattle();
         // マリー・アントワネット：破壊されたとき、戦場のガーディアンすべてを寝かせる（ガーディアンとして破壊されても発動）
         let sleptAny = false;
         for (const d of destroyed.slice()){
-          if (d.inst.name !== "マリー・アントワネット") continue;
+          if (d.inst.name !== "マリー・アントワネット" || abilitiesLost(d.sideKey, d.inst)) continue;
           ["P","C"].forEach(function(k){ G[k].guardians.forEach(function(g){ if (!g.sleeping){ g.sleeping = true; sleptAny = true; } }); });
           if (sleptAny) log("「マリー・アントワネット」の能力：戦場のガーディアンすべてを寝かせた。");
         }
         // ジャンヌ・ダルク：ガーディアンとして破壊されたときも、自分の手札1枚を墓地に置く（イジンとして破壊された場合はレジストリ側）
         for (const d of destroyed.slice()){
-          if (d.inst.name === "ジャンヌ・ダルク" && d.kind === "guardian" && G[d.sideKey].hand.length){
+          if (d.inst.name === "ジャンヌ・ダルク" && d.kind === "guardian" && !abilitiesLost(d.sideKey, d.inst) && G[d.sideKey].hand.length){
             await chooseDiscards(d.sideKey, 1, "「ジャンヌ・ダルク」の能力");
             renderBattle();
           }
@@ -5553,7 +5565,7 @@ renderBattle();
         // シャルル7世：相手のガーディアンが破壊されるたび1ドロー／革命の広場：イジンが破壊されるたび1ドロー
         for (const k of ["P","C"]){
           const s = G[k], foeK = foeKeyOf(k);
-          if (s.field.some(function(f){ return f.name === "シャルル7世" && !f.faceDown; })){
+          if (ijinActive(k, "シャルル7世")){
             const n = destroyed.filter(function(d){ return d.sideKey === foeK && d.kind === "guardian"; }).length;
             if (n > 0){ await drawCards(k, n); log("「シャルル7世」の能力：相手のガーディアンが破壊されたので、" + whoName(k) + "は" + n + "ドローした。"); }
           }
@@ -5565,7 +5577,7 @@ renderBattle();
         // カトリーヌ・ド・メディシス：自分のイジンが破壊されたとき、相手のガーディアンすべてを寝かせる
         for (const k of ["P","C"]){
           const s = G[k];
-          if (!s.field.some(function(f){ return f.name === "カトリーヌ・ド・メディシス" && !f.faceDown; })) continue;
+          if (!ijinActive(k, "カトリーヌ・ド・メディシス")) continue;
           if (!destroyed.some(function(d){ return d.sideKey === k && d.kind === "ijin"; })) continue;
           const foe = G[foeKeyOf(k)];
           foe.guardians.forEach(function(g){ if (!g.sleeping){ g.sleeping = true; sleptAny = true; } });
@@ -5580,7 +5592,7 @@ renderBattle();
         // ジャン・カルヴァン：どちらのメインフェイズ開始時でも、自分のマリョク1つを裏にしてこのターンの「執筆」を止められる
         for (const k2 of ["P","C"]){
           const s = G[k2];
-          if (!s.field.some(function(f){ return f.name === "ジャン・カルヴァン" && !f.faceDown; })) continue;
+          if (!ijinActive(k2, "ジャン・カルヴァン")) continue;
           const fu = s.maryoku.filter(function(m){ return m.faceUp; });
           if (!fu.length) continue;
           let go = false;
@@ -5656,7 +5668,7 @@ renderBattle();
         const G = S.G; if (!G || G.over) return;
         const sd = G[k], foeK = foeKeyOf(k), foe = G[foeK];
         // ルイ14世：自分のエンドフェイズに、墓地のカードを戦場に置く2つの任意効果
-        if (sd.field.some(function(f){ return f.name === "ルイ14世" && !f.faceDown; })){
+        if (ijinActive(k, "ルイ14世")){
           const cands = sd.grave.filter(function(g){ const c = CARD[g.name]; return (c.type === "I" && c.level <= 5) || (isHaikeiCard(c) && c.level <= 6); });
           if (cands.length){
             let pick = null;
@@ -5716,7 +5728,7 @@ renderBattle();
       async function blueAttackerWatchers(k, atk){
         const G = S.G; if (!G || G.over || abilitiesBlocked()) return;
         const sd = G[k];
-        if (!sd.field.some(function(f){ return f.name === "片倉景綱" && !f.faceDown; })) return;
+        if (!ijinActive(k, "片倉景綱")) return;
         if ((CARD[atk.name].color || "").indexOf("青") < 0) return;
         const ap = effPower(k, atk), foeK = foeKeyOf(k);
         const targets = G[foeK].field.filter(function(f){ return !f.sleeping && effPower(foeK, f) < ap; });
@@ -6354,7 +6366,7 @@ const G = S.G; if (!G || G.over || abilitiesBlocked() || shuppitsuBlocked()) ret
 for (const k of ["P","C"]){
 const sd = G[k];
 const sai = sd.field.find(function(f){ return f.name === "井原西鶴" && !f.faceDown && !f.sleeping; });
-if (!sai || !sd.deck.length) continue;
+if (!sai || abilitiesLost(k, sai) || !sd.deck.length) continue;
 let go = !isHuman(k);
 if (isHuman(k)){ const p = await fxChoose("「井原西鶴」の能力【執筆】", "ハイケイか「美術」イジンが戦場に置かれた。「井原西鶴」を寝かせて、自分の山札の上から1枚を裏のまま魔力ゾーンに置ける。発動する？", [{ label: "発動する" }, { label: "発動しない" }], k); go = (p === 0); }
 else go = sd.maryoku.length < 6;
@@ -6372,7 +6384,7 @@ const G = S.G; if (!G || G.over || abilitiesBlocked()) return;
 // 藤原不比等：能力によって相手の戦場に置かれるイジンは、寝ている状態で戦場に置かれる
 if (!(opts && opts.viaSummon)){
 const foeK0 = foeKeyOf(sideKey);
-if (G[foeK0].field.some(function(f){ return f.name === "藤原不比等" &&!f.faceDown;}) &&!inst.sleeping){
+if (ijinActive(foeK0, "藤原不比等") &&!inst.sleeping){
 inst.sleeping = true;
 log("「藤原不比等」の能力：能力で置かれた「" + inst.name + "」は寝ている状態で戦場に置かれた。");
 renderBattle();
@@ -6381,7 +6393,7 @@ renderBattle();
 // アテルイ：「剣術」イジンが戦場に置かれたとき、これを起こす
 if (effTrait(sideKey, inst) === "剣術"){
 let woke = false;
-["P","C"].forEach(function(k){ G[k].field.forEach(function(f){ if (f.name === "アテルイ" && f.sleeping){ f.sleeping = false; woke = true;}});});
+["P","C"].forEach(function(k){ G[k].field.forEach(function(f){ if (f.name === "アテルイ" && f.sleeping && !abilitiesLost(k, f)){ f.sleeping = false; woke = true;}});});
 if (woke){ log("「アテルイ」の能力：「剣術」イジンが置かれたので、「アテルイ」は起きた。"); renderBattle();}
 }
 // クララ・ヨゼフィーネ・シューマン：「音楽」イジンが置かれたとき、これを寝かせて、寝ているイジン1体か寝ているガーディアン1体を墓地に置ける
@@ -6389,7 +6401,7 @@ if (effTrait(sideKey, inst) === "音楽"){
 for (const k of ["P","C"]){
 const sd = G[k];
 const clara = sd.field.find(function(f){ return f.name === "クララ・ヨゼフィーネ・シューマン" &&!f.faceDown &&!f.sleeping;});
-if (!clara) continue;
+if (!clara || abilitiesLost(k, clara)) continue;
 const targets = [];
 ["P","C"].forEach(function(k2){
 G[k2].field.forEach(function(f){ if (f.sleeping) targets.push({ k: k2, kind: "ijin", inst: f, label: "「" + f.name + "」を墓地に置く", sub: whoName(k2) + "の戦場 ・ 寝ている ・ パワー" + effPower(k2, f), score: function(){ return (k2 === k? -1: 2) * effPower(k2, f);}});});
@@ -6423,7 +6435,7 @@ const G = S.G; if (!G || G.over || abilitiesBlocked() || shuppitsuBlocked()) ret
 const isSecond = G.haikeiCountTurn === 2;
 for (const k of ["P","C"]){
 const sd = G[k], foeK = foeKeyOf(k), foe = G[foeK];
-const has = function(n){ return sd.field.some(function(f){ return f.name === n &&!f.faceDown;});};
+const has = function(n){ return sd.field.some(function(f){ return f.name === n &&!f.faceDown && !abilitiesLost(k, f);});};
 const ownerHas = G[sideKey].haikei.some(function(x){ return x.uid === h.uid;});
 // 吉田兼好：このターン2つ目のハイケイを裏にして、持ち主の魔力ゾーンに置ける
 if (isSecond && has("吉田兼好") && ownerHas){
@@ -6484,7 +6496,7 @@ renderBattle();
 }
 // 紀貫之：ハイケイが置かれたとき、これを裏にして魔力ゾーンに置く（必須）
 {
-const ki = sd.field.find(function(f){ return f.name === "紀貫之" &&!f.faceDown;});
+const ki = sd.field.find(function(f){ return f.name === "紀貫之" &&!f.faceDown && !abilitiesLost(k, f);});
 if (ki){
 sd.field = sd.field.filter(function(f){ return f.uid!== ki.uid;});
 sd.maryoku.push({ uid: ki.uid, name: ki.name, faceUp: false});
@@ -6570,7 +6582,7 @@ async function greenVoyageWatchers(){
 const G = S.G; if (!G || G.over || abilitiesBlocked()) return;
 for (const k of ["P","C"]){
 const sd = G[k], foeK = foeKeyOf(k), foe = G[foeK];
-if (sd.field.some(function(f){ return f.name === "角倉了以" &&!f.faceDown;}) && foe.guardians.length){
+if (ijinActive(k, "角倉了以") && foe.guardians.length){
 let g = foe.guardians[0];
 if (isHuman(k) && foe.guardians.length > 1){
 const opts = foe.guardians.map(function(x, i){ return { label: "相手のガーディアン" + (i + 1) + "を魔力ゾーンに置く", sub: "左から" + (i + 1) + "番目・裏のまま置く", img: "back", hl: { side: foeK, uid: x.uid}};});
@@ -6582,7 +6594,7 @@ foe.maryoku.push({ uid: g.uid, name: g.name, faceUp: false});
 log("「角倉了以」の能力：「航海」が発動したので、相手のガーディアン1体を裏のまま魔力ゾーンに置いた。");
 renderBattle();
 }
-const naka = sd.field.find(function(f){ return f.name === "阿倍仲麻呂" &&!f.faceDown;});
+const naka = sd.field.find(function(f){ return f.name === "阿倍仲麻呂" &&!f.faceDown && !abilitiesLost(k, f);});
 if (naka){
 await drawCards(k, 1);
 naka.sleeping = false;
@@ -6596,7 +6608,7 @@ async function greenSleepCheck(){
 const G = S.G; if (!G || G.over || abilitiesBlocked() || G.nariakiBusy) return;
 for (const k of ["P","C"]){
 const sd = G[k];
-if (!sd.field.some(function(f){ return f.name === "徳川斉昭" &&!f.faceDown;})) continue;
+if (!ijinActive(k, "徳川斉昭")) continue;
 if (sd.nariakiSeq === G.turnSeq) continue;
 sd.nariakiSeq = G.turnSeq;
 G.nariakiBusy = true;
@@ -6611,7 +6623,7 @@ async function greenMainStarters(k){
 const G = S.G; if (!G || G.over || abilitiesBlocked()) return;
 const sd = G[k], foeK = foeKeyOf(k), foe = G[foeK];
 // 春日局：相手のパワー4000以下のイジンすべてを裏にして魔力ゾーンに置き、自分のイジンすべてを手札に戻せる
-if (sd.field.some(function(f){ return f.name === "春日局" &&!f.faceDown;})){
+if (ijinActive(k, "春日局")){
 const targets = foe.field.filter(function(f){ return effPower(foeK, f) <= 4000;});
 let go = false;
 if (isHuman(k)){ const p = await fxChoose("「春日局」の能力", "自分のメインフェイズ開始時：相手のパワー4000以下のイジンすべて（" + targets.length + "体）を裏にして魔力ゾーンに置き、自分のイジンすべてを手札に戻せる。発動する？", [{ label: "発動する"}, { label: "発動しない"}], k); go = (p === 0);}
@@ -6773,7 +6785,7 @@ if (inDefense) await confirmDefense();
       function katsuAvailable(defKey){
         const G = S.G; if (!G || G.over) return false;
         const D = G[defKey];
-        if (!D.field.some(function(f){ return f.name === "勝海舟" && !f.faceDown; })) return false;
+        if (!ijinActive(defKey, "勝海舟")) return false;
         if (!(G.attackers || []).length) return false;
         return D.guardians.length > 0 || D.field.some(function(f){ return f.name !== "勝海舟" && !f.faceDown && effTrait(defKey, f) === "志願"; });
       }
@@ -6781,7 +6793,7 @@ if (inDefense) await confirmDefense();
         const G = S.G; if (!G || abilitiesBlocked()) return;
         if (inDefense && G.mode !== "defense") return;
         const D = G[defKey];
-        const katsu = D.field.find(function(f){ return f.name === "勝海舟" && !f.faceDown; });
+        const katsu = D.field.find(function(f){ return f.name === "勝海舟" && !f.faceDown && !abilitiesLost(defKey, f); });
         if (!katsu) return;
         const shigan = D.field.filter(function(f){ return f.name !== "勝海舟" && !f.faceDown && effTrait(defKey, f) === "志願"; });
         if (!shigan.length && !D.guardians.length) return;
@@ -6815,14 +6827,14 @@ if (inDefense) await confirmDefense();
       function takanoAvailable(defKey){
         const G = S.G; if (!G || G.over) return false;
         const D = G[defKey];
-        if (!D.field.some(function(f){ return f.name === "高野長英" && !f.faceDown; })) return false;
+        if (!ijinActive(defKey, "高野長英")) return false;
         if (!D.maryoku.some(function(m){ return !isProtectedMaryoku(defKey, m); })) return false; // 天下分け目の主戦場で保護されたマリョクはコストにできない
         return D.field.some(function(f){ return f.sleeping; }) || D.guardians.some(function(g){ return g.sleeping; });
       }
       async function takanoActivate(defKey){
         const G = S.G; if (!G || abilitiesBlocked()) return;
         const D = G[defKey];
-        if (!D.field.some(function(f){ return f.name === "高野長英" && !f.faceDown; })) return;
+        if (!ijinActive(defKey, "高野長英")) return;
         const avail = D.maryoku.filter(function(m){ return !isProtectedMaryoku(defKey, m); }); // 墓地に置けるのは保護されていないカードだけ
         if (!avail.length){ if (D.maryoku.length) log("「天下分け目の主戦場」の効果：マリョクは戦場の能力によって魔力ゾーンを離れないため、「高野長英」のコストにできるカードがなかった。", "sys"); return; }
         let mz = avail.slice().sort(function(a, b){ return (a.faceUp ? CARD[a.name].level : 1) - (b.faceUp ? CARD[b.name].level : 1); })[0];
@@ -7631,7 +7643,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           for (const k2 of ["P", "C"]){
             const sd2 = G[k2];
             if (sd2.shibuSeq === G.turnSeq) continue;
-            if (!sd2.field.some(function(f){ return f.name === "渋沢栄一" &&!f.faceDown;})) continue;
+            if (!ijinActive(k2, "渋沢栄一")) continue;
             sd2.shibuSeq = G.turnSeq;
             let count = 0;
             while (count < 3){
@@ -7665,7 +7677,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         const G = S.G; if (!G || G.over) return;
         const sd = G[k], foeK = foeKeyOf(k), foe = G[foeK];
         // カール大帝：相手の山札の上をめくり、その色の相手イジンすべてを裏にする
-        if (sd.field.some(function(f){ return f.name === "カール大帝" &&!f.faceDown;}) && foe.deck.length){
+        if (ijinActive(k, "カール大帝") && foe.deck.length){
           let go = true;
           if (isHuman(k)){ const p = await fxChoose("「カール大帝」の能力", "自分のエンドフェイズ：相手の山札の上1枚をめくって発動できる。そのカードの色を持つ相手のイジンすべてを裏にする。発動する？", [{ label: "発動する"}, { label: "発動しない"}], k); go = (p === 0);}
           if (go){
@@ -7685,7 +7697,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         }
         if (G.over) return;
         // ミシェル・ノストラダムス：宣言が当たれば戦場すべてを山札に戻し、相手を5枚ミル
-        if (sd.field.some(function(f){ return f.name === "ミシェル・ノストラダムス" &&!f.faceDown;}) && foe.deck.length){
+        if (ijinActive(k, "ミシェル・ノストラダムス") && foe.deck.length){
           let go = true;
           if (isHuman(k)){ const p = await fxChoose("「ミシェル・ノストラダムス」の能力", "自分のエンドフェイズ：カード名1つを宣言し、相手の山札の上1枚をめくって発動できる。宣言と一致すれば、戦場のイジンとハイケイすべてを山札に戻してシャッフルし、相手の山札の上5枚を墓地に置く。発動する？", [{ label: "発動する"}, { label: "発動しない"}], k); go = (p === 0);}
           if (go){
@@ -7709,7 +7721,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         }
         if (G.over) return;
         // 長宗我部元親：自分のガーディアン1体を破壊して3ドロー
-        if (sd.field.some(function(f){ return f.name === "長宗我部元親" &&!f.faceDown;}) && sd.guardians.length){
+        if (ijinActive(k, "長宗我部元親") && sd.guardians.length){
           let go = false;
           if (isHuman(k)){ const p = await fxChoose("「長宗我部元親」の能力", "自分のエンドフェイズ：自分のガーディアン1体を破壊して、3ドローできる。発動する？", [{ label: "発動する"}, { label: "発動しない"}], k); go = (p === 0);}
           else go = sd.hand.length <= 4;
@@ -7728,7 +7740,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         }
         if (G.over) return;
         // 中岡慎太郎：ガーディアン2体以上なら、これを破壊してイジン1体を破壊
-        const nakaoka = sd.field.filter(function(f){ return f.name === "中岡慎太郎" &&!f.faceDown;})[0];
+        const nakaoka = sd.field.filter(function(f){ return f.name === "中岡慎太郎" &&!f.faceDown && !abilitiesLost(k, f);})[0];
         if (nakaoka && sd.guardians.length >= 2){
           const cands = [];
           ["P", "C"].forEach(function(k2){ G[k2].field.forEach(function(f){ if (f.uid!== nakaoka.uid) cands.push({ k: k2, kind: "ijin", inst: f, label: "「" + f.name + "」", sub: whoName(k2) + "の戦場 ・ パワー" + effPower(k2, f), score: function(){ return k2 === k? -effPower(k2, f): effPower(k2, f);}});});});
@@ -7745,7 +7757,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         }
         if (G.over) return;
         // 賀茂保憲：宣言＋相手ガーディアン1体をめくり、一致すれば相手の戦場すべてを墓地へ
-        if (sd.field.some(function(f){ return f.name === "賀茂保憲" &&!f.faceDown;}) && foe.guardians.length){
+        if (ijinActive(k, "賀茂保憲") && foe.guardians.length){
           let go = true;
           if (isHuman(k)){ const p = await fxChoose("「賀茂保憲」の能力", "自分のエンドフェイズ：カード名1つを宣言し、相手のガーディアン1体をめくって発動できる。名前が同じなら、相手の戦場のカードすべてを墓地に置く。発動する？", [{ label: "発動する"}, { label: "発動しない"}], k); go = (p === 0);}
           if (go){
@@ -7828,6 +7840,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
       }
       /* 紫：松永久秀「これが寝たとき」（攻撃フローで岡田以蔵の隣から呼ばれる） */
       async function matsuhisaSleepTrigger(atkKey, atk){
+        if (atk && abilitiesLost(atkKey, atk)) return; // 能力すべてを失っている間は「寝たとき」も発動しない
         const G = S.G; if (!G || G.over || abilitiesBlocked()) return;
         const foeK = foeKeyOf(atkKey), foe = G[foeK];
         let go = true;
@@ -10735,7 +10748,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           if (isHuman(sideKey)) await fxInfo("「" + inst.name + "」の能力は発動できない", "表向きの「太白のピラー」の効果で、戦場と魔力ゾーンの能力は発動できない。そのため「" + inst.name + "」の能力（ドローなど）は発動しなかった。ピラーは持ち主のターン開始時に裏向きになる。", sideKey);
           return;
         }
-        if (abilitiesLost(sideKey, inst)){ log("「クロード・アシル・ドビュッシー」の効果で「" + inst.name + "」は能力すべてを失っているため、能力は発動しない。", "sys"); return; }
+        if (abilitiesLost(sideKey, inst)){ log("「" + inst.name + "」は能力すべてを失っているため、能力は発動しない。", "sys"); return; }
         const side = G[sideKey], foeKey = foeKeyOf(sideKey), foe = G[foeKey];
         const who = whoName(sideKey);
         if (inst.name === "渡辺崋山"){
@@ -10796,6 +10809,8 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
       async function harrisEffect(sideKey){
         const G = S.G, side = G[sideKey];
         if (abilitiesBlocked() || G.over) return;
+        const har = side.field.find(function(f){ return f.name === "タウンゼント・ハリス" && !f.faceDown; });
+        if (har && abilitiesLost(sideKey, har)) return;
         const who = whoName(sideKey);
         if (side.guardians.length && isHuman(sideKey)){
           const opts = side.guardians.map(function(x, i){ return { label: "ガーディアン" + (i + 1) + "を手札に戻す", sub: "左から" + (i + 1) + "番目・裏向きのまま戻す", img: "back", hl: { side: sideKey, uid: x.uid } }; });
@@ -10875,12 +10890,12 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
       }
       async function busotennDrain(){
         const G = S.G; if (!G || G.over || busotennBusy) return;
-        const hasB = ["P","C"].some(function(k){ return G[k].field.some(function(f){ return f.name === "武則天"; }); });
+        const hasB = ["P","C"].some(function(k){ return ijinActive(k, "武則天"); });
         if (!hasB || !busotennSnap){ busotennBaseline(); return; }
         busotennBusy = true;
         try {
           for (const owner of ["P","C"]){
-            if (!G[owner].field.some(function(f){ return f.name === "武則天"; })) continue;
+            if (!ijinActive(owner, "武則天")) continue;
             const fk = foeKeyOf(owner), foe = G[fk];
             const dm = (foe.maryokuRights || 0) - busotennSnap[fk].m;
             const ds = (foe.summonRights || 0) - busotennSnap[fk].s;
@@ -10902,7 +10917,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         const G = S.G; if (!G || G.over) return;
         const sd = G[sideKey];
         // 日野富子：『ストーン』マリョクが自分の魔力ゾーンに置かれたとき
-        if (inst.name.indexOf("ストーン") >= 0 && sd.field.some(function(f){ return f.name === "日野富子"; })){
+        if (inst.name.indexOf("ストーン") >= 0 && ijinActive(sideKey, "日野富子")){
           let place = false;
           if (isHuman(sideKey)){
             const p = await fxChoose("「日野富子」の能力", "『ストーン』が魔力ゾーンに置かれた。1ドローするか、山札の上1枚を裏のまま魔力ゾーンに置ける。", [{ label: "1ドローする" }, { label: "山札の上1枚を魔力ゾーンに置く" }], sideKey);
@@ -10919,24 +10934,24 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           renderBattle();
         }
         // エリザベス1世：カードが自分の魔力ゾーンに裏向きで置かれるたび、1ドローする
-        if (inst.faceUp === false && sd.field.some(function(f){ return f.name === "エリザベス1世" && !f.faceDown; })){
+        if (inst.faceUp === false && ijinActive(sideKey, "エリザベス1世")){
           await drawCards(sideKey, 1);
           log("「エリザベス1世」の能力：カードが裏向きで魔力ゾーンに置かれたので、1ドローした。");
           renderBattle();
         }
         // 決起（吉田松陰が戦場にいる間は発動しない）
-        if (["P","C"].some(function(k){ return G[k].field.some(function(f){ return f.name === "吉田松陰"; }); })) return;
+        if (["P","C"].some(function(k){ return ijinActive(k, "吉田松陰"); })) return;
         // コシャマイン【決起】：マリョクが4つ以上なら、このターンの間 自分の『ストーン』マリョクはレベル+1される
-        if (sd.field.some(function(f){ return f.name === "コシャマイン" && !f.faceDown; }) && sd.maryoku.length >= 4 && sd.stoneLvSeq !== G.turnSeq){
+        if (ijinActive(sideKey, "コシャマイン") && sd.maryoku.length >= 4 && sd.stoneLvSeq !== G.turnSeq){
           sd.stoneLvSeq = G.turnSeq;
           log("「コシャマイン」の能力【決起】：このターンの間、自分の魔力ゾーンの『ストーン』マリョクは「レベル+1」される。");
           renderBattle();
         }
         // 張角：自分の「決起」は魔力ゾーンのマリョクが3つ以上でも発動する
-        const kekkiNeed = sd.field.some(function(f){ return f.name === "張角" && !f.faceDown; }) ? 3 : 4;
+        const kekkiNeed = ijinActive(sideKey, "張角") ? 3 : 4;
         if (sd.maryoku.length < kekkiNeed) return;
         // シャクシャイン【決起】：相手のイジン1体につき、相手のガーディアン1体を寝かせる
-        if (sd.field.some(function(f){ return f.name === "シャクシャイン" && !f.faceDown; })){
+        if (ijinActive(sideKey, "シャクシャイン")){
           const fk = foeKeyOf(sideKey), foe = G[fk];
           const n = Math.min(foe.field.length, foe.guardians.filter(function(g){ return !g.sleeping; }).length);
           if (n > 0){
@@ -10950,13 +10965,13 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
             }
           }
         }
-        if (sd.field.some(function(f){ return f.name === "天草四郎"; })){
+        if (ijinActive(sideKey, "天草四郎")){
           await drawCards(sideKey, 1);
           sd.freeMahouTurn = G.turnSeq;
           log("「天草四郎」の能力【決起】：1ドローした。このターンの間、手札のマホウの魔力コストは0になる。");
           renderBattle();
         }
-        if (sd.field.some(function(f){ return f.name === "石田三成"; })){
+        if (ijinActive(sideKey, "石田三成")){
           let rights = false;
           if (isHuman(sideKey)){
             const p = await fxChoose("「石田三成」の能力【決起】", "1ドローするか、イジン召喚権+1するか選ぶ。", [{ label: "1ドローする" }, { label: "イジン召喚権+1する" }], sideKey);
@@ -10973,7 +10988,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           log("「籠城戦」の能力【決起】：1ドローした。");
           renderBattle();
         }
-        if (sd.field.some(function(f){ return f.name === "大塩平八郎"; }) && sd.guardians.length){
+        if (ijinActive(sideKey, "大塩平八郎") && sd.guardians.length){
           let go = !isHuman(sideKey) && G[foeKeyOf(sideKey)].haikei.length > 0;
           if (isHuman(sideKey)){
             const p = await fxChoose("「大塩平八郎」の能力【決起】", "自分のガーディアン1つを山札の上に戻して、戦場のハイケイすべてを破壊できる。発動する？", [{ label: "発動する" }, { label: "発動しない" }], sideKey);
@@ -10998,7 +11013,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         const G = S.G; if (!G || G.over) return;
         const sd = G[k];
         // 田沼意次：パワー3000以上の間、自分のメインフェイズ開始時にマリョク配置権+1する
-        { const tn = sd.field.find(function(f){ return f.name === "田沼意次" && !f.faceDown; });
+        { const tn = sd.field.find(function(f){ return f.name === "田沼意次" && !f.faceDown && !abilitiesLost(k, f); });
           if (tn && effPower(k, tn) >= 3000 && !maryokuGainBlocked()){ sd.maryokuRights += 1; log("「田沼意次」の能力：メインフェイズ開始時、マリョク配置権+1した。"); renderBattle(); } }
         // 商館並ぶ人工島：メインフェイズ開始時、緑のイジンか「航海」イジン1体を寝かせて発動できる。そのイジンのプレイヤーは1ドローする
         for (const sk2 of ["P","C"]){
@@ -11014,7 +11029,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           if (pickJ){ pickJ.inst.sleeping = true; await drawCards(pickJ.k, 1); log("「商館並ぶ人工島」の能力：「" + pickJ.inst.name + "」を寝かせて、" + whoName(pickJ.k) + "は1ドローした。"); renderBattle(); }
         }
         // ジェームズ＝ワット：自分の『ストーン』マリョクの数で効果が変わる
-        if (sd.field.some(function(f){ return f.name === "ジェームズ＝ワット"; })){
+        if (ijinActive(k, "ジェームズ＝ワット")){
           const stones = sd.maryoku.filter(function(m){ return m.name.indexOf("ストーン") >= 0; }).length;
           if (stones === 1){ if (!maryokuGainBlocked()){ sd.maryokuRights += 1; log("「ジェームズ＝ワット」の能力：マリョク配置権+1した。"); } }
           else if (stones === 2){ sd.summonRights += 1; log("「ジェームズ＝ワット」の能力：イジン召喚権+1した。"); }
@@ -11022,7 +11037,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           renderBattle();
         }
         // カール・マルクス：手札の『ストーン』を見せて配置権+1
-        if (sd.field.some(function(f){ return f.name === "カール・マルクス"; })){
+        if (ijinActive(k, "カール・マルクス")){
           const st = sd.hand.find(function(h){ return h.name.indexOf("ストーン") >= 0 && isMaryokuCard(CARD[h.name]); });
           if (st){
             let go = !isHuman(k);
@@ -11049,7 +11064,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           }
         }
         // 井伊直弼：自分の山札の下から2枚を見て、レベル7以下のイジンをすきなだけ戦場に置き、残りを手札に加える
-        if (sd.field.some(function(f){ return f.name === "井伊直弼" && !f.faceDown; }) && sd.deck.length){
+        if (ijinActive(k, "井伊直弼") && sd.deck.length){
           let go = !isHuman(k);
           if (isHuman(k)){ const p = await fxChoose("「井伊直弼」の能力", "メインフェイズ開始時：山札の下から2枚を見て、レベル7以下のイジンをすきなだけ戦場に置き、残りを手札に加える。発動する？", [{ label: "発動する" }, { label: "発動しない" }], k); go = (p === 0); }
           if (go){
@@ -11110,7 +11125,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         const sd = G[k];
         // 法然・親鸞：墓地のマリョクでないカード1つを山札の下に戻す
         for (const nm of ["法然", "親鸞"]){
-          if (!sd.field.some(function(f){ return f.name === nm; })) continue;
+          if (!ijinActive(k, nm)) continue;
           const cands = sd.grave.filter(function(g){ return !isMaryokuCard(CARD[g.name]); });
           if (!cands.length) continue;
           let pick = null;
@@ -11129,7 +11144,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         }
         // 徳川綱吉：相手のエンドフェイズ開始時、このターンにバトルしているなら、相手のイジン1体を裏向きで持ち主の魔力ゾーンに置ける
         { const fkT = foeKeyOf(k);
-          const tsuna = G[fkT].field.find(function(f){ return f.name === "徳川綱吉" && !f.faceDown; });
+          const tsuna = G[fkT].field.find(function(f){ return f.name === "徳川綱吉" && !f.faceDown && !abilitiesLost(fkT, f); });
           if (tsuna && G.battledSeq === G.turnSeq && sd.field.length){
             let goT = !isHuman(fkT);
             if (isHuman(fkT)){ const p = await fxChoose("「徳川綱吉」の能力", "相手のエンドフェイズ開始時：このターンにバトルしているので、相手のイジン1体を裏向きで持ち主の魔力ゾーンに置ける。発動する？", [{ label: "発動する" }, { label: "発動しない" }], fkT); goT = (p === 0); }
@@ -11148,7 +11163,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
             if (goS){ shuffle(sd.deck); log("「三層の舎利殿」の能力：これを破壊して、山札をシャッフルした。"); await processDestruction([{ sideKey: k, kind: "haikei", uid: sha.uid }]); renderBattle(); }
           } }
         // 徳川吉宗：自分のターンのエンドフェイズに山札の下に戻る
-        const yoshi = sd.field.find(function(f){ return f.name === "徳川吉宗"; });
+        const yoshi = sd.field.find(function(f){ return f.name === "徳川吉宗" && !abilitiesLost(k, f); });
         if (yoshi){
           sd.field = sd.field.filter(function(f){ return f.uid !== yoshi.uid; });
           sd.deck.push({ uid: yoshi.uid, name: yoshi.name });
@@ -11173,7 +11188,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           }
         }
         // アイザック・ニュートン：自分のイジン召喚権1つにつき1ドローする
-        if (sd.field.some(function(f){ return f.name === "アイザック・ニュートン" && !f.faceDown; }) && (sd.summonRights || 0) > 0){
+        if (ijinActive(k, "アイザック・ニュートン") && (sd.summonRights || 0) > 0){
           await drawCards(k, sd.summonRights);
           log("「アイザック・ニュートン」の能力：残っているイジン召喚権" + sd.summonRights + "つにつき、" + sd.summonRights + "ドローした。");
           renderBattle();
@@ -11236,7 +11251,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         };
         // 曹操（戦場か墓地）：手札か墓地のカード1つをガーディアンにして戦場に置く
         {
-          const inField = sd.field.some(function(f){ return f.name === "曹操" && !f.faceDown; });
+          const inField = ijinActive(k, "曹操");
           const inGrave = sd.grave.some(function(g){ return g.name === "曹操"; }) && !graveAbilitiesLost(k);
           if ((inField || inGrave) && (sd.hand.length || sd.grave.some(function(g){ return g.name !== "曹操"; })) && !graveToFieldBlocked(k)){
             if (await ask("「曹操」の能力【徴募】", "このターンにアタッカーが破壊されている。自分の手札か墓地のカード1つをガーディアンにして（裏向きで）戦場に置ける。発動する？")){
@@ -11311,7 +11326,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         }
         // 高杉晋作（戦場か墓地）：手札のパワー2000以下のイジン1体を戦場に置いて1ドロー
         {
-          const inField = sd.field.some(function(f){ return f.name === "高杉晋作" && !f.faceDown; });
+          const inField = ijinActive(k, "高杉晋作");
           const inGrave = sd.grave.some(function(g){ return g.name === "高杉晋作"; }) && !graveAbilitiesLost(k);
           const cands = sd.hand.filter(function(h){ return CARD[h.name].type === "I" && (CARD[h.name].power || 0) <= 2000; });
           if ((inField || inGrave) && cands.length && !graveToFieldBlocked(k)){
@@ -11411,7 +11426,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           }
         }
         // 諸葛亮：黄のハイケイが自分の戦場に置かれるたび1ドロー
-        if ((CARD[h.name].color || "").indexOf("黄") >= 0 && sd.field.some(function(f){ return f.name === "諸葛亮"; })){
+        if ((CARD[h.name].color || "").indexOf("黄") >= 0 && ijinActive(sideKey, "諸葛亮")){
           await drawCards(sideKey, 1);
           log("「諸葛亮」の能力：黄のハイケイが戦場に置かれたので、" + whoName(sideKey) + "は1ドローした。");
           renderBattle();
@@ -11423,14 +11438,14 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         if (!CARD[inst.name] || CARD[inst.name].type !== "I") return;
         const sd = G[sideKey], fk = foeKeyOf(sideKey), foe = G[fk];
         // 本居宣長：「医術」イジンが自分の戦場に置かれたとき、両者1ドロー
-        if (sd.field.some(function(f){ return f.name === "本居宣長"; }) && effTrait(sideKey, inst) === "医術"){
+        if (ijinActive(sideKey, "本居宣長") && effTrait(sideKey, inst) === "医術"){
           await drawCards(sideKey, 1);
           await drawCards(fk, 1);
           log("「本居宣長」の能力：「医術」イジンが戦場に置かれたので、両者1ドローした。");
           renderBattle();
         }
         // 足利義政：赤のイジンが自分の戦場に置かれたとき、2ドローか召喚権+2
-        if (sd.field.some(function(f){ return f.name === "足利義政"; }) && (CARD[inst.name].color || "").indexOf("赤") >= 0){
+        if (ijinActive(sideKey, "足利義政") && (CARD[inst.name].color || "").indexOf("赤") >= 0){
           let rights = false;
           if (isHuman(sideKey)){
             const p = await fxChoose("「足利義政」の能力", "赤のイジンが戦場に置かれた。2ドローするか、イジン召喚権+2するか選ぶ。", [{ label: "2ドローする" }, { label: "イジン召喚権+2する" }], sideKey);
@@ -11443,7 +11458,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           renderBattle();
         }
         // 足利尊氏：イジンが相手の戦場に置かれるたび、「即応」を持つイジン1体を寝かせる
-        if (foe.field.some(function(f){ return f.name === "足利尊氏"; })){
+        if (ijinActive(fk, "足利尊氏")){
           const cands = [];
           ["P","C"].forEach(function(k2){ G[k2].field.forEach(function(f){ if (!f.sleeping && hasKwEff(k2, f, "即応")) cands.push({ k: k2, kind: "ijin", inst: f, label: "「" + f.name + "」を寝かせる", sub: whoName(k2) + "の戦場", score: function(){ return effPower(k2, f); } }); }); });
           if (cands.length){
@@ -11452,7 +11467,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           }
         }
         // 宮本武蔵：戦場に「剣術」イジンが置かれたとき、パワー2000以下の相手のイジン1体を破壊する
-        if (sd.field.some(function(f){ return f.name === "宮本武蔵" && !f.faceDown; }) && effTrait(sideKey, inst) === "剣術"){
+        if (ijinActive(sideKey, "宮本武蔵") && effTrait(sideKey, inst) === "剣術"){
           const targets = foe.field.filter(function(f){ return effPower(fk, f) <= 2000; });
           if (targets.length){
             let tp = targets.slice().sort(function(a, b){ return effPower(fk, b) - effPower(fk, a); })[0];
@@ -11477,7 +11492,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           for (const k2 of ["P","C"]){
             const s2 = G[k2];
             const iesige = s2.field.find(function(f){ return f.name === "徳川家茂" && !f.faceDown; });
-            if (!iesige) continue;
+            if (!iesige || abilitiesLost(k2, iesige)) continue;
             let go = !isHuman(k2);
             if (isHuman(k2)){ const p = await fxChoose("「徳川家茂」の能力", "レベル6以上のイジンが戦場に置かれた。戦場の他のイジンすべてを寝かせて、「徳川家茂」を山札の下に戻せる。発動する？", [{ label: "発動する" }, { label: "発動しない" }], k2); go = (p === 0); }
             if (!go) continue;
@@ -11491,7 +11506,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         }
         // 菱川師宣：「執筆」イジンが自分の戦場に置かれたとき、これを寝かせて召喚権+1
         const hika = sd.field.find(function(f){ return f.name === "菱川師宣" && !f.sleeping; });
-        if (hika && inst.uid !== hika.uid && hasKeyword(inst.name, "執筆")){
+        if (hika && !abilitiesLost(sideKey, hika) && inst.uid !== hika.uid && hasKeyword(inst.name, "執筆")){
           let go = !isHuman(sideKey);
           if (isHuman(sideKey)){ const p = await fxChoose("「菱川師宣」の能力", "「執筆」イジンが戦場に置かれた。「菱川師宣」を寝かせて、イジン召喚権+1できる。発動する？", [{ label: "発動する" }, { label: "発動しない" }], sideKey); go = (p === 0); }
           if (go){ hika.sleeping = true; sd.summonRights += 1; log("「菱川師宣」の能力：「菱川師宣」を寝かせて、イジン召喚権+1した。"); renderBattle(); }
@@ -11625,6 +11640,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           if (isHuman(sideKey)) await fxInfo("「岡田以蔵」の能力は発動できない", "表向きの「太白のピラー」の効果で、戦場と魔力ゾーンの能力は発動できない。そのため、パワー6000以上の以蔵が寝ても破壊能力は発動しなかった。ピラーは持ち主のターン開始時に裏向きになる。", sideKey);
           return;
         }
+        if (abilitiesLost(sideKey, izo)){ log("「岡田以蔵」は能力すべてを失っているため、寝たときの能力は発動しない。", "sys"); return; }
         // 判定は「寝た瞬間」の実効パワーで1回だけ行う（6000未満なら絶対に聞かない）
         const izoPow = effPower(sideKey, izo);
         const izoBd = powerBreakdown(sideKey, izo);
@@ -13606,7 +13622,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           gzone.classList.toggle("empty", side.guardians.length === 0);
         });
         // ijin（上段：イジン専用行）
-        const ijinSig = side.field.map(function(f){ return f.uid + ":" + (f.sleeping ? 1 : 0) + ":" + effPower(sideKey, f) + ":" + equipsOf(sideKey, f).map(function(e){ return e.uid + "/" + e.name; }).join("+"); }).join(",")
+        const ijinSig = side.field.map(function(f){ return f.uid + ":" + (f.sleeping ? 1 : 0) + ":" + effPower(sideKey, f) + ":" + (abilitiesLost(sideKey, f) ? 1 : 0) + ":" + equipsOf(sideKey, f).map(function(e){ return e.uid + "/" + e.name; }).join("+"); }).join(",")
           + "|" + G.mode + "|" + G.turn
           + "|" + (G.attackers ? G.attackers.map(function(a){ return a.uid; }).join(",") : "")
           + "|asg:" + asgnSig + "|sel:" + (G.defSelAttacker || "") + "|rp:" + ((G.resolveAlive || []).join(","))
@@ -13660,6 +13676,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
               s2.textContent = stB.done ? "対応済" : (stB.got > 0 ? "あと" + (stB.need - stB.got) + "体" : "未対応");
               el.appendChild(s2);
             }
+            if (!f.faceDown && abilitiesLost(sideKey, f)){ el.classList.add("lost"); const s3 = document.createElement("span"); s3.className = "lost-badge"; s3.textContent = "能力喪失"; el.appendChild(s3); }
             const eqList = equipsOf(sideKey, f);
             if (eqList.length){
               // 装備カードは魔力ゾーンではなく、このイジンに重ねて表示する（公式の置き方）
