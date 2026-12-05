@@ -8489,6 +8489,58 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         if (changed) storeMyDecks(list);
         try { localStorage.setItem(MIGRATE_PB_FLAG_KEY, "1"); } catch(e){}
       })();
+      /* 「今の緑デッキ」の自動登録：紫青デッキと同じ仕組みで、専用フラグキーで管理する。
+         フラグが無い場合だけ、同名デッキが無ければ追加し、フラグを立てる。
+         フラグが立った後は（利用者がこのデッキを削除しても）二度と自動追加しない。 */
+      const SEED_GREEN_FLAG_KEY = "ijinden_seed_green_deck_v1";
+      (function seedRealGreenDeck(){
+        let flag = null;
+        try { flag = localStorage.getItem(SEED_GREEN_FLAG_KEY); } catch(e){ return; }
+        if (flag !== null) return;
+        const list = loadMyDecks();
+        if (!list.some(function(d){ return d.name === "今の緑デッキ"; })){
+          list.push({
+            id: "d" + Date.now().toString(36) + Math.floor(Math.random()*1000),
+            name: "今の緑デッキ",
+            color: "緑",
+            colors: ["緑"],
+            cards: {
+              "卑弥呼": 2,
+              "葛飾北斎": 2,
+              "本多正信": 1,
+              "藤原定家": 1,
+              "司馬遷": 1,
+              "小林虎三郎": 1,
+              "安倍晴明": 1,
+              "出雲の阿国": 1,
+              "大伴家持": 1,
+              "行基": 1,
+              "清少納言": 1,
+              "運慶": 1,
+              "最澄": 1,
+              "紫式部": 1,
+              "ギャザリング": 1,
+              "エイジング": 2,
+              "米百俵": 1,
+              "巨大古墳": 2,
+              "魔除けの社": 1,
+              "毘盧遮那仏像": 2,
+              "冨嶽三十六景": 2,
+              "大日本沿海輿地全図": 1,
+              "ポプリ": 4,
+              "ウッドスタッフ": 2,
+              "万葉集": 1,
+              "怒りの種": 1,
+              "ヒエロスガモス": 1,
+              "チャルカ": 1,
+              "ギルデッドグース": 2
+            },
+            updated: Date.now()
+          });
+          storeMyDecks(list);
+        }
+        try { localStorage.setItem(SEED_GREEN_FLAG_KEY, "1"); } catch(e){}
+      })();
       function deckCountsTotal(cards){ return Object.values(cards || {}).reduce(function(a,b){ return a + (b|0); }, 0); }
       function deckCountsToNames(cards){
         const names = [];
