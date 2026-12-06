@@ -2088,7 +2088,7 @@
       "use strict";
       /* ================= data ================= */
       const COLORS = ["赤","青","緑","黄","紫"];
-      const COLOR_HEX = {"赤":"#d93a3e","青":"#2f6bd8","緑":"#3d9e50","黄":"#d9a400","紫":"#8b46c7","無":"#9a8f7a","-":"#9a8f7a","赤黄":"#d97a2e","青紫":"#5468c4"};
+      const COLOR_HEX = {"赤":"#d93a3e","青":"#2f6bd8","緑":"#3d9e50","黄":"#d9a400","紫":"#8b46c7","無":"#9a8f7a","-":"#9a8f7a","赤黄":"#d97a2e","赤緑":"#9c5a24","青緑":"#2f8f83","青紫":"#5468c4","黄紫":"#8a6d5a"};
       const TYPE_LABEL = {"I":"イジン","M":"マリョク","S":"マホウ・他"};
       const TYPE_HEX = {"I":"#b3541e","M":"#2e7d6b","S":"#5a5f8a"};
 
@@ -2467,17 +2467,13 @@
         let best = null, bs = -Infinity;
         cands.forEach(function(c){ if (c.skip) return; const sc = c.score ? c.score() : 0; if (sc > bs){ bs = sc; best = c; } });
         if (best && !isHuman(sideKey)){
-          // 難易度で「効果の対象選び」が実際に変わる分岐：
-          //   達人(master)＝下の分岐に一切入らず、必ずスコア最大＝最適な対象を選ぶ
-          //   凡人(normal)＝12%で最適でない対象を選んでしまう
+          // 難易度で「効果の対象選び」が実際に変わる分岐（2026-12-06の難易度入れ替え後）：
+          //   達人(master)＝必ずスコア最大＝最適な対象を選ぶ（新達人は対象評価そのものも後述の読みで補強）
+          //   凡人(normal)＝旧達人と同じ。必ずスコア最大＝最適な対象を選ぶ
           //   見習い(novice)＝25%でランダムな対象を選んでしまう
           const pool = cands.filter(function(c){ return !c.skip; });
           if (S.cpuLevel === "novice" && pool.length > 1 && Math.random() < 0.25){
             return pool[Math.floor(Math.random() * pool.length)]; // 見習い：効果の対象選びをたまに間違える
-          }
-          if (S.cpuLevel === "normal" && pool.length > 1 && Math.random() < 0.12){
-            const rest = pool.filter(function(c){ return c !== best; });
-            if (rest.length) return rest[Math.floor(Math.random() * rest.length)]; // 凡人：たまに次善の対象を選ぶ
           }
         }
         return best || cands[0];
@@ -3363,7 +3359,7 @@ renderBattle();
           onSummon: async function(k, inst){
             const sd = S.G[k];
             const colors = [];
-            sd.maryoku.forEach(function(m){ const c = CARD[m.name]; if (c && isMaryokuCard(c) && colors.indexOf(c.color) < 0) colors.push(c.color); });
+            sd.maryoku.forEach(function(m){ const c = CARD[m.name]; const mc3 = sideCardColor(sd, m.name); if (c && isMaryokuCard(c) && colors.indexOf(mc3) < 0) colors.push(mc3); });
             let n = colors.length;
             while (n > 0){
               const cands = sd.grave.filter(function(g){ return isMahouCard(CARD[g.name]); });
@@ -3588,7 +3584,7 @@ renderBattle();
           onSummon: async function(k, inst){
             const sd = S.G[k], foe = foeKeyOf(k), G = S.G;
             const colors = [];
-            sd.maryoku.forEach(function(m){ if (colors.indexOf(CARD[m.name].color) < 0) colors.push(CARD[m.name].color); });
+            sd.maryoku.forEach(function(m){ const mc4 = sideCardColor(sd, m.name); if (colors.indexOf(mc4) < 0) colors.push(mc4); });
             if (colors.length < 3) return;
             const evs = [];
             G[foe].field.forEach(function(f){ if (CARD[f.name].level <= 4) evs.push({ sideKey: foe, kind: "ijin", uid: f.uid }); });
@@ -3892,7 +3888,8 @@ renderBattle();
           const cols = new Set();
           G[sideKey].grave.forEach(function(g){
             const cc = CARD[g.name];
-            if (cc && cc.color && cc.color !== "-" && cc.color !== "無") for (const ch of cc.color) cols.add(ch);
+            const gc2 = sideCardColor(G[sideKey], g.name);
+            if (cc && gc2 && gc2 !== "-" && gc2 !== "無") for (const ch of gc2) cols.add(ch);
           });
           cost += 2 * cols.size;
         }
@@ -4316,7 +4313,7 @@ renderBattle();
       "BYマーブルオーブ": { st: "ok", legacy: "fukugen",
 onMaryokuPlace: async function(k, inst){
 const sd = S.G[k];
-const others = sd.maryoku.filter(function(m){ return m.uid!== inst.uid && ((CARD[m.name].color || "").indexOf("青") >= 0 || (CARD[m.name].color || "").indexOf("黄") >= 0);});
+const others = sd.maryoku.filter(function(m){ return m.uid!== inst.uid && (sideCardColor(sd, m.name).indexOf("青") >= 0 || sideCardColor(sd, m.name).indexOf("黄") >= 0);});
 if (others.length ||!sd.guardians.length) return;
 const g = await pickGuardian(k, "「BYマーブルオーブ」の能力", "山札の上に戻す自分のガーディアンを選ぶ。");
 if (!g) return;
@@ -4328,7 +4325,7 @@ renderBattle();
       "GYマーブルオーブ": { st: "ok", legacy: "fukugen",
 onMaryokuPlace: async function(k, inst){
 const sd = S.G[k];
-const others = sd.maryoku.filter(function(m){ return m.uid!== inst.uid && ((CARD[m.name].color || "").indexOf("緑") >= 0 || (CARD[m.name].color || "").indexOf("黄") >= 0);});
+const others = sd.maryoku.filter(function(m){ return m.uid!== inst.uid && (sideCardColor(sd, m.name).indexOf("緑") >= 0 || sideCardColor(sd, m.name).indexOf("黄") >= 0);});
 if (others.length ||!sd.guardians.length) return;
 const g = await pickGuardian(k, "「GYマーブルオーブ」の能力", "山札の上に戻す自分のガーディアンを選ぶ。");
 if (!g) return;
@@ -4340,7 +4337,7 @@ renderBattle();
       "RYマーブルオーブ": { st: "ok", legacy: "fukugen",
 onMaryokuPlace: async function(k, inst){
 const sd = S.G[k];
-const others = sd.maryoku.filter(function(m){ return m.uid!== inst.uid && ((CARD[m.name].color || "").indexOf("赤") >= 0 || (CARD[m.name].color || "").indexOf("黄") >= 0);});
+const others = sd.maryoku.filter(function(m){ return m.uid!== inst.uid && (sideCardColor(sd, m.name).indexOf("赤") >= 0 || sideCardColor(sd, m.name).indexOf("黄") >= 0);});
 if (others.length ||!sd.guardians.length) return;
 const g = await pickGuardian(k, "「RYマーブルオーブ」の能力", "山札の上に戻す自分のガーディアンを選ぶ。");
 if (!g) return;
@@ -4474,7 +4471,7 @@ renderBattle();
               log("「ソレイユ」：山札の上をめくった…「" + top.name + "」だった。");
               if (CARD[top.name].type === "I"){ sd.deck.shift(); sd.hand.push({ uid: top.uid, name: top.name }); log("「ソレイユ」：イジンだったので手札に加えた。"); }
             }
-            const hasRed = sd.field.some(function(f){ return (CARD[f.name].color || "").indexOf("赤") >= 0; }) || sd.maryoku.some(function(m){ return (CARD[m.name].color || "").indexOf("赤") >= 0; });
+            const hasRed = sd.field.some(function(f){ return (CARD[f.name].color || "").indexOf("赤") >= 0; }) || sd.maryoku.some(function(m){ return sideCardColor(sd, m.name).indexOf("赤") >= 0; });
             if (hasRed){
               const cands = foe.grave.filter(function(g){ return !isMaryokuCard(CARD[g.name]); });
               if (cands.length){
@@ -4501,7 +4498,7 @@ renderBattle();
               const pick = await fxPickOne(k, "「ルーナ」の能力", "相手のレベル3以下のイジン1体か、相手のハイケイ1つを裏にする。", cands);
               if (pick){ pick.inst.faceDown = true; log("「ルーナ」：「" + pick.inst.name + "」を裏向きにした！（次の持ち主のターン開始時に表に戻る）"); }
             } else log("「ルーナ」：裏にできる対象がなかった。");
-            const hasBlue = sd.field.some(function(f){ return (CARD[f.name].color || "").indexOf("青") >= 0; }) || sd.maryoku.some(function(m){ return (CARD[m.name].color || "").indexOf("青") >= 0; });
+            const hasBlue = sd.field.some(function(f){ return (CARD[f.name].color || "").indexOf("青") >= 0; }) || sd.maryoku.some(function(m){ return sideCardColor(sd, m.name).indexOf("青") >= 0; });
             if (hasBlue && foe.guardians.length){
               let go = true;
               if (isHuman(k)){ const p = await fxChoose("「ルーナ」の能力【青魔導】", "相手の戦場のガーディアン1体を手札に戻してもよい。戻す？", [{ label: "戻す" }, { label: "戻さない" }], k); go = (p === 0); }
@@ -5154,7 +5151,7 @@ renderBattle();
         const sd = G[k];
         if (sd.field.some(function(f){ return !f.faceDown && effColors(k, f).indexOf(ch) >= 0; })) return true;
         if (sd.haikei.some(function(h){ return !h.faceDown && ((CARD[h.name].color || "").indexOf(ch) >= 0 || (h.name === "三層の舎利殿" && "赤青緑".indexOf(ch) >= 0)); })) return true; // 三層の舎利殿は「色：赤 青 緑」を得る
-        return sd.maryoku.some(function(m){ return m.faceUp && (CARD[m.name].color || "").indexOf(ch) >= 0; });
+        return sd.maryoku.some(function(m){ return m.faceUp && sideCardColor(sd, m.name).indexOf(ch) >= 0; });
       }
       // モーツァルト：相手の墓地のカードは能力すべてを失う／リンカン：相手のターンの間、墓地のカードは能力すべてを失う
       function graveAbilitiesLost(k){
@@ -7139,7 +7136,7 @@ renderBattle();
 onSummon: async function(k, inst){
 const G = S.G, sd = G[k];
 const cols = [];
-sd.maryoku.forEach(function(m){ if (m.faceUp && isMaryokuCard(CARD[m.name])){ const cc = CARD[m.name].color; if (cols.indexOf(cc) < 0) cols.push(cc);}});
+sd.maryoku.forEach(function(m){ if (m.faceUp && isMaryokuCard(CARD[m.name])){ const cc = sideCardColor(sd, m.name); if (cols.indexOf(cc) < 0) cols.push(cc);}});
 if (!cols.length) return;
 const cands = [];
 ["P","C"].forEach(function(k2){ G[k2].field.forEach(function(f){ const fc = CARD[f.name].color || ""; if (cols.some(function(cc){ return colorMatch(fc, cc);})) cands.push({ k: k2, kind: "ijin", inst: f, label: "「" + f.name + "」を裏にして魔力ゾーンに置く", sub: whoName(k2) + "の戦場 ・ パワー" + effPower(k2, f), score: function(){ return (k2 === k? -1: 2) * effPower(k2, f);}});});});
@@ -7682,7 +7679,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           if (isHuman(k)){ const p = await fxChoose("「カール大帝」の能力", "自分のエンドフェイズ：相手の山札の上1枚をめくって発動できる。そのカードの色を持つ相手のイジンすべてを裏にする。発動する？", [{ label: "発動する"}, { label: "発動しない"}], k); go = (p === 0);}
           if (go){
             const top = foe.deck[0];
-            const col = CARD[top.name].color || "";
+            const col = sideCardColor(foe, top.name);
             let n = 0;
             foe.field.forEach(function(f){
                 if (f.faceDown) return;
@@ -7887,6 +7884,54 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         for (const ch of cardColor) if (maryokuColor.indexOf(ch) >= 0) return true;
         return false;
       }
+      /* ---- ヒエロスガモスの色（印刷バリアント） ----
+         実カードには5種の印刷（赤黄・赤緑・青緑・青紫・黄紫）があり、レベルは全て2。
+         アプリの収録データは青紫版1件のみで、カード名キー・同名4枚制限・保存デッキ／
+         デッキコードの形式は従来のまま変えない。その上で、ヒエロスガモスを含むデッキでは、
+         そのデッキの色（1〜2色）に合う印刷の色ペアを、その対戦・そのデッキにおける
+         ヒエロスガモスの色として使う。決め方（決定的）：
+         - 2色デッキで、その2色と一致する印刷があればそれ（紫・青→青紫、緑・青→青緑 など）
+         - 一致する印刷が無い2色デッキは、先頭色（代表色）の単色ルールで決める
+         - 単色デッキ：赤→赤黄、青→青紫、緑→青緑、黄→赤黄、紫→青紫
+         色を参照する処理は CARD の色を直接読まず、陣営／デッキごとの実効色
+         （sideCardColor / sideKeyColor / deckCardColor）を通すこと。 */
+      const HIEROS_NAME = "ヒエロスガモス";
+      const HIEROS_PRINTS = ["赤黄", "赤緑", "青緑", "青紫", "黄紫"];
+      const HIEROS_SINGLE = {"赤": "赤黄", "青": "青紫", "緑": "青緑", "黄": "赤黄", "紫": "青紫"};
+      function hierosColorForDeck(deckColors){
+        const cols = [];
+        (deckColors || []).forEach(function(c){ if (COLORS.indexOf(c) >= 0 && cols.indexOf(c) < 0 && cols.length < 2) cols.push(c); });
+        if (!cols.length) return "青紫";
+        if (cols.length === 1) return HIEROS_SINGLE[cols[0]] || "青紫";
+        const sorted = cols.slice().sort(function(a, b){ return COLORS.indexOf(a) - COLORS.indexOf(b); }).join("");
+        if (HIEROS_PRINTS.indexOf(sorted) >= 0) return sorted;
+        return HIEROS_SINGLE[cols[0]] || "青紫";
+      }
+      function parseDeckColors(label, fallback){
+        const cols = [];
+        String(label || "").split("").forEach(function(ch){ if (COLORS.indexOf(ch) >= 0 && cols.indexOf(ch) < 0 && cols.length < 2) cols.push(ch); });
+        if (!cols.length && fallback && COLORS.indexOf(fallback) >= 0) cols.push(fallback);
+        return cols;
+      }
+      // デッキ（色の組）におけるカードの実効色。ヒエロスガモス以外は印刷色そのまま
+      function deckCardColor(name, deckColors){
+        if (name === HIEROS_NAME) return hierosColorForDeck(deckColors);
+        return (CARD[name] && CARD[name].color) || "";
+      }
+      // 対戦中の陣営オブジェクト（G.P / G.C）におけるカードの実効色
+      function sideCardColor(side, name){
+        if (name === HIEROS_NAME){
+          if (side && side.hierosColor) return side.hierosColor;
+          if (side && side.deckColors) return hierosColorForDeck(side.deckColors);
+          return "青紫";
+        }
+        return (CARD[name] && CARD[name].color) || "";
+      }
+      function sideKeyColor(k, name){
+        const G = S.G;
+        return sideCardColor(G && G[k], name);
+      }
+
 
       /* ================= app state ================= */
       const S = {
@@ -7902,11 +7947,21 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         useSavedDeck: false,   // 色選択①で保存デッキを選んだか
         deckSel: {}, // name -> count
         savedDecks: { P: null, C: null },   // target -> counts object
+        deckColorsOf: { P: null, C: null }, // target -> そのデッキの色の組（ヒエロスガモスの色決定用）
         lastDecks: { P: null, C: null },    // target -> card name array（再戦用）
         dbFilter: "all", dbSearch: "", dbChip: null,
         G: null,
       };
       function isHuman(k){ return S.gameMode === "2p" || S.gameMode === "online" || k === "P"; }
+      /* 難易度の段階（2026-12-06入れ替え）：
+         旧「達人」の思考ロジック一式は、そのまま新「凡人」(normal) の強さになった。
+         そのため旧達人向けに書かれた分岐は cpuIsMasterPlus()（凡人＋達人）で判定する。
+         新「達人」(master) だけが使う追加の強化（強化デッキ・精密リーサル判定・
+         相手の返しまで読む攻撃選択・組み合わせ探索の防御・カードの温存判断）は
+         cpuIsGrandmaster() で判定する。見習い(novice) は従来どおり。
+         難易度はCPU戦でのみ参照され、オンライン・2人戦には一切影響しない。 */
+      function cpuIsMasterPlus(){ return S.cpuLevel === "master" || S.cpuLevel === "normal"; }
+      function cpuIsGrandmaster(){ return S.cpuLevel === "master"; }
 
       const $ = function(id){ return document.getElementById(id); };
       function show(id){
@@ -8112,12 +8167,85 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           // 12枚まで確保してから、残りを通常の順序で埋める。
           const mzNum = function(){ return names.filter(function(n){ return isMaryokuCard(CARD[n]); }).length; };
           if (mzNum() < 10){
-            rec.forEach(function(n){ if (mzNum() < 12 && isMaryokuCard(CARD[n]) && CARD[n].color.indexOf(color) >= 0) addRec(n); });
+            rec.forEach(function(n){ if (mzNum() < 12 && isMaryokuCard(CARD[n]) && deckCardColor(n, [color]).indexOf(color) >= 0) addRec(n); });
             rec.forEach(function(n){ if (mzNum() < 12 && isMaryokuCard(CARD[n])) addRec(n); });
           }
           rec.forEach(addRec);
         }
         return names.length >= 40 ? names.slice(0, 40) : null;
+      }
+      /* ================= 新・達人デッキ（強化版自動編成） =================
+         新達人（master）のときだけ、凡人（旧達人）の優勝レシピ基盤 buildMasterDeck を
+         土台に、色ごとの勝ち筋の核（シナジー軸）を規定枚数まで確実に積み増し、
+         弱いカード（低パワーのバニラ等）をプール内の強いカードへ差し替えた強化版を使う。
+         例：紫なら「ショーダウン×4＋和宮」のロック軸を必ず含める。
+         差し替えは同名4枚まで・合計40枚を厳密に守り、カードがプールに無い色では
+         従来の buildMasterDeck にフォールバックする。 */
+      const GM_CORE = {
+        "紫": {"ショーダウン":4, "和宮":2, "スピリットアウェイ":3, "浪士集う長屋":3, "岡田以蔵":4},
+        "赤": {"源義経":4, "織田信長":4, "明智光秀":4, "連なる天守閣":3},
+        "青": {"円形闘技場":4, "楊貴妃":4, "ストーム":3, "衛青":2},
+        "緑": {"清少納言":3, "卑弥呼":4, "毘盧遮那仏像":3, "巨大古墳":3, "紫式部":2},
+        "黄": {"足利義政":4, "英傑集う大河":3, "劉備":3}
+      };
+      function gmDeckCardScore(c){
+        // デッキの質の物差し：素のパワーに、効果テキスト・遺業・キーワードの有無と
+        // レベル効率を加味する（バニラの高レベル低パワーが最も低くなる）
+        if (!c) return -9999;
+        const hasLegacyD = !!(c.lk || (c.legacyText && c.legacyText.trim()) || legacyKind(c.name));
+        if (c.type === "I") return (c.power || 0) + (c.text && c.text.trim() ? 900 : 0) + (hasLegacyD ? 450 : 0) + ((c.keywords && c.keywords.length) ? 350 : 0) - (c.level || 0) * 120;
+        if (isMaryokuCard(c)) return 2600 + (c.lk === "fukugen" || (c.legacyText && c.legacyText.indexOf("復元") >= 0) ? 700 : 0) + (hasLegacyD ? 250 : 0) + (c.level || 0) * 60;
+        if (isHaikeiCard(c)) return 2100 + (c.text && c.text.trim() ? 500 : 0) - (c.level || 0) * 40;
+        if (isMahouCard(c)) return 1900 + (c.text && c.text.trim() ? 500 : 0) - (c.cost || 0) * 150 - (c.level || 0) * 30;
+        return 1200;
+      }
+      function buildGrandmasterDeck(color){
+        const base = buildMasterDeck(color) || buildRecommended([color]);
+        if (!base || base.length < 40) return null;
+        const counts = {};
+        base.slice(0, 40).forEach(function(n){ counts[n] = (counts[n] || 0) + 1; });
+        const core = GM_CORE[color] || {};
+        const isCore = function(n){ return (core[n] || 0) > 0; };
+        const mzCount = function(){ return Object.keys(counts).reduce(function(s, n){ return s + (isMaryokuCard(CARD[n]) ? counts[n] : 0); }, 0); };
+        function weakestRemovable(){
+          // 差し替えで抜く候補：核カードではなく、マリョク基盤（12枚）を割らない範囲で最も弱い1枚
+          let worst = null, worstScore = Infinity;
+          Object.keys(counts).forEach(function(n){
+            if (counts[n] <= 0 || isCore(n)) return;
+            if (isMaryokuCard(CARD[n]) && mzCount() <= 12) return;
+            const sc = gmDeckCardScore(CARD[n]);
+            if (sc < worstScore){ worstScore = sc; worst = n; }
+          });
+          return worst;
+        }
+        function swapIn(name, want){
+          if (!CARD[name]) return;
+          while ((counts[name] || 0) < want){
+            const w = weakestRemovable();
+            if (!w || w === name) break;
+            counts[w]--; counts[name] = (counts[name] || 0) + 1;
+          }
+        }
+        // 1) 勝ち筋の核を規定枚数まで確実に入れる
+        Object.keys(core).forEach(function(n){ swapIn(n, Math.min(4, core[n])); });
+        // 2) マリョク基盤が13枚未満なら、最良の自色マリョクで底上げする
+        if (mzCount() < 13){
+          const mzs = poolFor(color).filter(function(c){ return isMaryokuCard(c); }).sort(function(a, b){ return gmDeckCardScore(b) - gmDeckCardScore(a); });
+          for (const mc of mzs){ if (mzCount() >= 13) break; swapIn(mc.name, Math.min(4, (counts[mc.name] || 0) + 1)); }
+        }
+        // 3) 弱いカードをプール内の強いカードへ最大4枚まで差し替える（差が小さいなら無理に替えない）
+        const poolSorted = poolFor(color).slice().sort(function(a, b){ return gmDeckCardScore(b) - gmDeckCardScore(a); });
+        for (let round = 0; round < 4; round++){
+          const w = weakestRemovable();
+          if (!w) break;
+          const wScore = gmDeckCardScore(CARD[w]);
+          const repl = poolSorted.find(function(c){ return c.name !== w && (counts[c.name] || 0) < 4 && !isCore(c.name) && gmDeckCardScore(c) > wScore + 700; });
+          if (!repl) break;
+          counts[w]--; counts[repl.name] = (counts[repl.name] || 0) + 1;
+        }
+        const names = [];
+        Object.keys(counts).forEach(function(n){ for (let i = 0; i < counts[n]; i++) names.push(n); });
+        return names.length === 40 ? names : base.slice(0, 40);
       }
       const ORB_FILE = {"赤":"red","青":"blue","緑":"green","黄":"yellow","紫":"purple"};
       function buildColorGrid(gridId, onPick){
@@ -8332,6 +8460,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         else if (S.useSavedDeck && S.lastDecks.P && S.lastDecks.P.length >= 40){
           // 保存したデッキを使用：構築を飛ばしてそのまま対戦開始へ
           S.lastDecks.C = buildRecommended([S.cpuColor]);
+          S.deckColorsOf.C = [S.cpuColor];
           askFirstAndStart(S.lastDecks.P.slice(), S.lastDecks.C.slice());
         }
         else startBuild("P");
@@ -8599,6 +8728,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         let colors = Array.isArray(obj.colors) ? obj.colors.filter(function(c){ return COLORS.indexOf(c) >= 0; }).slice(0, 2) : [];
         if (!colors.length){
           Object.keys(cards).forEach(function(n){
+            if (n === HIEROS_NAME) return; // ヒエロスガモスの収録色（青紫）でデッキの色を誤判定しない
             String((CARD[n] && CARD[n].color) || "").split("").forEach(function(ch){
               if (COLORS.indexOf(ch) >= 0 && colors.indexOf(ch) < 0 && colors.length < 2) colors.push(ch);
             });
@@ -8832,6 +8962,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
             b.addEventListener("click", function(){
               S.useSavedDeck = true;
               S.playerColor = d.color;
+              S.deckColorsOf.P = deckColors(d);
               S.savedDecks.P = Object.assign({}, d.cards);
               S.lastDecks.P = deckCountsToNames(d.cards);
               configColor2(); show("scr-color2");
@@ -8918,9 +9049,10 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           const n = S.deckSel[c.name] || 0;
           const row = document.createElement("div");
           row.className = "card-row" + (n>0 ? " picked" : "");
-          const meta = "Lv" + c.level + (c.type === "I" ? " ・ パワー " + c.power : "") + (c.trait ? " ・ 特性：" + c.trait : "") + (bCols.indexOf(c.color) < 0 ? " ・ " + c.color + "色" : "");
+          const dispColor = deckCardColor(c.name, bCols); // ヒエロスガモスは構築中のデッキの色に合う印刷の色で表示する
+          const meta = "Lv" + c.level + (c.type === "I" ? " ・ パワー " + c.power : "") + (c.trait ? " ・ 特性：" + c.trait : "") + (bCols.indexOf(dispColor) < 0 ? " ・ " + dispColor + "色" : "");
           row.innerHTML =
-            '<span class="cdot" style="--cc:'+colorHex(c.color)+'; background:'+colorHex(c.color)+'"></span>' +
+            '<span class="cdot" style="--cc:'+colorHex(dispColor)+'; background:'+colorHex(dispColor)+'"></span>' +
             '<div class="info"><div class="nm">'+c.name+'</div><div class="meta">'+meta+'</div>' +
             (c.text ? '<button class="detail-toggle" type="button">効果を見る</button>' : '') + '</div>' +
             '<span class="type-tag" style="--tc:'+(TYPE_HEX[c.type]||"#888")+'; background:'+(TYPE_HEX[c.type]||"#888")+'">'+classOf(c)+'</span>' +
@@ -8930,7 +9062,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
             const im = document.createElement("img");
             im.className = "db-thumb"; im.src = imgUrl; im.alt = c.name; im.loading = "lazy"; im.referrerPolicy = "no-referrer";
             im.addEventListener("error", function(){ im.style.display = "none"; });
-            im.addEventListener("click", function(){ showZoom(c.name); });
+            im.addEventListener("click", function(){ showZoom(c.name, false, dispColor); });
             row.insertBefore(im, row.querySelector(".info"));
           }
           const minus = row.querySelector(".minus"), plus = row.querySelector(".plus");
@@ -8996,11 +9128,12 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         Object.keys(S.deckSel).forEach(function(n){ for (let i=0;i<S.deckSel[n];i++) names.push(n); });
         S.savedDecks[S.buildTarget] = Object.assign({}, S.deckSel);
         S.lastDecks[S.buildTarget] = names;
+        S.deckColorsOf[S.buildTarget] = [S.buildColor];
         if (S.gameMode === "2p" && S.buildTarget === "P"){
           configColor2(); show("scr-color2"); // 次はプレイヤー2の色選択
           return;
         }
-        if (S.gameMode !== "2p") S.lastDecks.C = buildRecommended([S.cpuColor]);
+        if (S.gameMode !== "2p"){ S.lastDecks.C = buildRecommended([S.cpuColor]); S.deckColorsOf.C = [S.cpuColor]; }
         askFirstAndStart(S.lastDecks.P.slice(), S.lastDecks.C.slice());
       });
 
@@ -9036,9 +9169,15 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         if (!pendingStart || firstDecided) return;
         firstDecided = true;
         const d = pendingStart; pendingStart = null;
-        // 達人のときだけ、CPUデッキを大会優勝レシピ基盤のデッキに差し替える
+        // CPU戦のときだけ、難易度に応じてCPUデッキを差し替える
         // （難易度はこのモーダルで決まるため、差し替えは対戦開始の直前ここで行う。再戦時も同じ経路を通る）
+        //   凡人(normal)＝旧達人：大会優勝レシピ基盤 buildMasterDeck
+        //   達人(master)＝新達人：核カード増量＋弱いカード差し替えの強化版 buildGrandmasterDeck
+        //   見習い(novice)＝差し替えなし（通常のおすすめ編成のまま）
         if (S.gameMode === "cpu" && S.cpuLevel === "master"){
+          const gd = buildGrandmasterDeck(S.cpuColor);
+          if (gd) d.C = gd;
+        } else if (S.gameMode === "cpu" && S.cpuLevel === "normal"){
           const md = buildMasterDeck(S.cpuColor);
           if (md) d.C = md;
         }
@@ -9178,25 +9317,27 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
          デッキ内で最も枚数の多い色のマットを使う（無色は数えない。同数なら選択した色）。
          混色デッキ対応後もこの判定のまま使える。 */
       const MAT_FILES = { "赤": "assets/mat3d-red.jpg", "青": "assets/mat3d-blue.jpg", "緑": "assets/mat3d-green.jpg", "黄": "assets/mat3d-yellow.jpg", "紫": "assets/mat3d-purple.jpg" };
-      function dominantColor(deckNames, fallback){
+      function dominantColor(deckNames, fallback, deckColors){
         const counts = {};
+        const dCols = (deckColors && deckColors.length) ? deckColors : (fallback ? [fallback] : []);
         deckNames.forEach(function(n){
           const c = CARD[n]; if (!c) return;
-          for (const ch of c.color){ if (COLORS.indexOf(ch) >= 0) counts[ch] = (counts[ch] || 0) + 1; }
+          const colStr = deckCardColor(n, dCols); // ヒエロスガモスはそのデッキの印刷の色で数える
+          for (const ch of colStr){ if (COLORS.indexOf(ch) >= 0) counts[ch] = (counts[ch] || 0) + 1; }
         });
         let best = fallback, bestN = counts[fallback] || 0;
         COLORS.forEach(function(col){ if ((counts[col] || 0) > bestN){ best = col; bestN = counts[col]; } });
         return best;
       }
       function applyMats(playerDeckNames, cpuDeckNames){
-        const pm = dominantColor(playerDeckNames, S.playerColor);
-        const cm = dominantColor(cpuDeckNames, S.cpuColor);
+        const pm = dominantColor(playerDeckNames, S.playerColor, S.G && S.G.P.deckColors);
+        const cm = dominantColor(cpuDeckNames, S.cpuColor, S.G && S.G.C.deckColors);
         $("mat-player").style.backgroundImage = 'url("' + MAT_FILES[pm] + '")';
         $("mat-cpu").style.backgroundImage = 'url("' + MAT_FILES[cm] + '")';
         return [pm, cm];
       }
 
-      function startGame(playerDeckNames, cpuDeckNames, firstKey){
+      function startGame(playerDeckNames, cpuDeckNames, firstKey, pDeckColors, cDeckColors){
         S.G = {
           P: newSide(playerDeckNames), C: newSide(cpuDeckNames),
           turn: firstKey || "P", round: 1, battleUsed: false, over: false,
@@ -9208,6 +9349,11 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           ticker: "", turnSeq: 0,
         };
         uidSeq = 1000;
+        // ヒエロスガモスの色：そのデッキの色に合う印刷の色ペアを陣営ごとに固定する（色参照はすべて陣営の実効色を通す）
+        S.G.P.deckColors = (pDeckColors && pDeckColors.length) ? pDeckColors.slice(0, 2) : ((S.deckColorsOf.P && S.deckColorsOf.P.length) ? S.deckColorsOf.P.slice(0, 2) : [S.playerColor]);
+        S.G.C.deckColors = (cDeckColors && cDeckColors.length) ? cDeckColors.slice(0, 2) : ((S.deckColorsOf.C && S.deckColorsOf.C.length) ? S.deckColorsOf.C.slice(0, 2) : [S.cpuColor]);
+        S.G.P.hierosColor = hierosColorForDeck(S.G.P.deckColors);
+        S.G.C.hierosColor = hierosColorForDeck(S.G.C.deckColors);
         clearZCache();
         // uids were assigned before reset; reassign cleanly is unnecessary (uniqueness kept since mkInst continues) — but newSide ran with old seq; fine.
         if (S.gameMode === "online") log("対戦開始！ あなたは"+S.playerColor+"デッキ、相手は"+S.cpuColor+"デッキ。", "sys");
@@ -9511,7 +9657,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
       function manaInfo(side){
         let levelSum = 0; const faceColors = [];
         side.maryoku.forEach(function(m){
-          if (m.faceUp){ levelSum += CARD[m.name].level; faceColors.push(CARD[m.name].color); }
+          if (m.faceUp){ levelSum += CARD[m.name].level; faceColors.push(sideCardColor(side, m.name)); }
           else levelSum += 1;
         });
         // アリエノール・ダキテーヌ：自分の魔力ゾーンのマリョクは「色：赤 青」を得る
@@ -9538,7 +9684,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
       }
       function canUseCard(side, card){
         const mi = manaInfo(side);
-        let colorOk = mi.faceColors.some(function(mc){ return colorMatch(card.color, mc); });
+        let colorOk = mi.faceColors.some(function(mc){ return colorMatch(sideCardColor(side, card.name), mc); });
         let need = card.level;
         if (S.G){
           const sk = (side === S.G.P) ? "P" : "C";
@@ -9555,7 +9701,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           if (card.type === "I" && (card.keywords || []).some(function(kw){ return kw.indexOf("プレッシャー") >= 0; }) && side.haikei.some(function(h){ return h.name === "蘇る青の都" && !h.faceDown; })) need = Math.max(0, need - (side.field.length + foeS.field.length)); // 蘇る青の都：プレッシャー持ちは両者のイジン1体につきレベル-1
           if (card.name === "カール大帝"){ // 相手の魔力ゾーンの色1つにつきレベル-2
             const cols = [];
-            foeS.maryoku.forEach(function(m){ const cc = CARD[m.name]; if (m.faceUp && cc && isMaryokuCard(cc) && cols.indexOf(cc.color) < 0) cols.push(cc.color); });
+            foeS.maryoku.forEach(function(m){ const cc = CARD[m.name]; const mc2 = sideCardColor(foeS, m.name); if (m.faceUp && cc && isMaryokuCard(cc) && cols.indexOf(mc2) < 0) cols.push(mc2); });
             need = Math.max(0, need - 2 * cols.length);
           }
           if (card.type === "I" && side.maryoku.some(function(m){ return m.faceUp && m.name === "グリーンサークル"; })) need = Math.max(0, need - 3); // グリーンサークル：自分のイジン召喚のレベル-3
@@ -9973,14 +10119,15 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         return showHandoff(k, ctx);
       }
       /* ---- card zoom ---- */
-      function showZoom(name, imgOnly){
+      function showZoom(name, imgOnly, colorOverride){
         const c = CARD[name]; if (!c) return;
+        const dispC = colorOverride || (name === HIEROS_NAME && S.G ? sideCardColor(S.G.P, name) : c.color);
         $("overlay-zoom").classList.toggle("imgonly", !!imgOnly);
         const url = cardImg(name);
         const im = $("zoom-img");
         if (url){ im.src = url; im.alt = name; im.style.display = ""; im.onerror = function(){ im.style.display = "none"; }; }
         else im.style.display = "none";
-        $("zoom-name").textContent = name + "（" + classOf(c) + " ・ " + c.color + "色 ・ Lv" + c.level + (c.type === "I" ? " ・ パワー " + c.power : "") + "）";
+        $("zoom-name").textContent = name + "（" + classOf(c) + " ・ " + dispC + "色 ・ Lv" + c.level + (c.type === "I" ? " ・ パワー " + c.power : "") + "）";
         const t = $("zoom-text");
         let ztxt = c.text ? c.text + (c.legacyText ? "\n" + c.legacyText : "") : "";
         // 対戦中に以蔵を拡大したら、今の実効パワーと内訳も出す（カード面の印刷パワーは素の値なので誤解しやすい）
@@ -10002,7 +10149,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         const t = (e.target && e.target.closest) ? e.target.closest("[data-zoomname]") : null;
         if (!t) return;
         if ($("overlay-zoom").classList.contains("on")) return;
-        showZoom(t.getAttribute("data-zoomname"));
+        showZoom(t.getAttribute("data-zoomname"), false, t.getAttribute("data-zoomcolor") || undefined);
       });
 
       /* ---- 墓地ビューア（墓地は公開情報：両陣営とも全内容を見られる） ---- */
@@ -10025,9 +10172,9 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
             const url = c ? cardImg(g.name) : null;
             if (url){ const im = document.createElement("img"); im.src = url; im.alt = ""; im.referrerPolicy = "no-referrer"; im.onerror = function(){ im.style.display = "none"; }; row.appendChild(im); }
             const tx = document.createElement("div"); tx.className = "gr-tx";
-            tx.innerHTML = '<div class="gr-name">「' + g.name + '」</div>' + (c ? '<div class="gr-meta">' + classOf(c) + " ・ " + c.color + "色 ・ Lv" + c.level + (c.type === "I" ? " ・ パワー " + c.power : "") + "</div>" : "");
+            tx.innerHTML = '<div class="gr-name">「' + g.name + '」</div>' + (c ? '<div class="gr-meta">' + classOf(c) + " ・ " + sideCardColor(side, g.name) + "色 ・ Lv" + c.level + (c.type === "I" ? " ・ パワー " + c.power : "") + "</div>" : "");
             row.appendChild(tx);
-            row.addEventListener("click", function(){ showZoom(g.name); }); // 墓地のカードもタップで詳細（拡大表示）を開く
+            row.addEventListener("click", function(){ showZoom(g.name, false, sideCardColor(side, g.name)); }); // 墓地のカードもタップで詳細（拡大表示）を開く
             list.appendChild(row);
           });
         }
@@ -11637,7 +11784,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         // 相手のハイケイをタップしたら、文字だけの説明シートは出さず拡大したカード画像だけ出す（PC・スマホ共通）
         // （自分のハイケイは従来どおり説明シート＋長屋の発動ボタン）
         const viewerK = S.gameMode === "2p" ? (G.viewer || G.turn) : "P";
-        if (sideKey !== viewerK){ showZoom(h.name, true); return; }
+        if (sideKey !== viewerK){ showZoom(h.name, true, sideKeyColor(sideKey, h.name)); return; }
         const side = G[sideKey];
         const isNagaya = h.name === "浪士集う長屋";
         let body = "";
@@ -11819,7 +11966,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         if (!sfr || !sfr.stand) return false;
         const side = S.G[sideKey];
         return side.maryoku.some(function(x){
-          return x.faceUp && isMaryokuCard(CARD[x.name]) && colorMatch(c.color, CARD[x.name].color);
+          return x.faceUp && isMaryokuCard(CARD[x.name]) && colorMatch(c.color, sideCardColor(side, x.name));
         });
       }
       async function doStand(m){
@@ -12006,12 +12153,26 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
               return CARD[C.hand[b].name].level - CARD[C.hand[a].name].level;
             });
             idx = mzIdxs[0];
+            // 新達人：マリョク種別が複数あるときは「置いた瞬間に手札の何枚が使えるようになるか」を
+            // 1枚ずつ試し置きして数え、最も多く開ける1枚を選ぶ（レベルの高さだけで選ばない）。
+            // 同点なら従来どおりレベルの高い順（ピラーは後回し）を維持する
+            if (cpuIsGrandmaster() && mzIdxs.length > 1){
+              let bestUnlock = -1, bestIdx = idx;
+              mzIdxs.forEach(function(mi){
+                C.maryoku.push({ uid: -1, name: C.hand[mi].name, faceUp: true });
+                let unlock = 0;
+                C.hand.forEach(function(h, i){ if (i !== mi && canUseCard(C, CARD[h.name]).ok) unlock++; });
+                C.maryoku.pop();
+                if (unlock > bestUnlock){ bestUnlock = unlock; bestIdx = mi; }
+              });
+              idx = bestIdx;
+            }
             // 達人：ピラーは次の自ターン開始時に消耗で裏返るため、出したそのターンに
             // 何か（イジン／ハイケイ／マホウ）を出せるようにならない置き方では、
             // 色もレベルも残らず、ただ手札を1枚失うだけになる。ピラーしかマリョク種別が
             // 無いときは「このピラーで何が開けるか」を先に確かめ、何も開けないなら
             // 温存して、下のレベル確保（裏向き配置）に切り替える。
-            if (S.cpuLevel === "master" && isPillarCard(CARD[C.hand[idx].name])){
+            if (cpuIsMasterPlus() && isPillarCard(CARD[C.hand[idx].name])){
               C.maryoku.push({ uid: -1, name: C.hand[idx].name, faceUp: true });
               const enables = C.hand.some(function(h, i){ return i !== idx && canUseCard(C, CARD[h.name]).ok; });
               C.maryoku.pop();
@@ -12021,7 +12182,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
             // 自分の場に森閑たる離宮があるときは、場のカードが墓地に置かれるたび自分の手札を
             // 捨てることになるため、捨て札として温存できる札を安易に置かない。
             // この配置で今ターン開ける札が1枚も増えないなら、配置権が残っていても置かない。
-            if (idx >= 0 && S.cpuLevel === "master" && C.haikei.some(function(h){ return h.name === "森閑たる離宮" && !h.faceDown; })){
+            if (idx >= 0 && cpuIsMasterPlus() && C.haikei.some(function(h){ return h.name === "森閑たる離宮" && !h.faceDown; })){
               C.maryoku.push({ uid: -1, name: C.hand[idx].name, faceUp: true });
               const unlocks = C.hand.some(function(h, i){ return i !== idx && canUseCard(C, CARD[h.name]).ok; });
               C.maryoku.pop();
@@ -12050,11 +12211,35 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
             // 余裕があれば配置権を捨てずに裏向きで置き、将来のドローに備えてレベルを積む
             // （強い人の原則：マリョク配置権は基本的に毎ターン使う）。
             // ただし自分の場に離宮があるときは手札を捨て札として残す方が価値が高いので積み増ししない
-            if (!needMore && S.cpuLevel === "master" && miNow.levelSum < 5 && C.hand.length >= 4 && !C.haikei.some(function(h){ return h.name === "森閑たる離宮" && !h.faceDown; })) needMore = true;
+            if (!needMore && cpuIsMasterPlus() && miNow.levelSum < 5 && C.hand.length >= 4 && !C.haikei.some(function(h){ return h.name === "森閑たる離宮" && !h.faceDown; })) needMore = true;
+            // 新達人：積み増しの射程をさらに広げる。魔力レベル7未満で手札が3枚以上あれば、
+            // 届く見込みの札が手札に無くても裏向き配置で将来に備える（配置権を捨てない）
+            if (!needMore && cpuIsGrandmaster() && miNow.levelSum < 7 && C.hand.length >= 3 && !C.haikei.some(function(h){ return h.name === "森閑たる離宮" && !h.faceDown; })) needMore = true;
             const noviceWaste = S.cpuLevel === "novice" && Math.random() < 0.2; // 見習い：不要な裏向き配置をすることがある
             if (needMore || noviceWaste){
               idx = -1;
-              if (S.cpuLevel === "master"){
+              if (cpuIsGrandmaster()){
+                // 新達人：裏向きに回す札は「将来価値が最も低いもの」を選ぶ。
+                // 価値＝イジンはパワー＋効果の有無、マホウ／ハイケイは使える状態なら温存。
+                // 冥府発動持ちと今ターン使えるハイケイは従来どおり対象外（fodderOk）
+                const fodderOkG = function(h){
+                  const cc = CARD[h.name];
+                  if (isMaryokuCard(cc)) return false;
+                  if (cc.lk === "meifu" || legacyKind(h.name) === "meifu") return false;
+                  if (isHaikeiCard(cc) && canUseCard(C, cc).ok) return false;
+                  return true;
+                };
+                const keepVal = function(h){
+                  const cc = CARD[h.name];
+                  let v = (cc.power || 0) + (cc.text && cc.text.trim() ? 600 : 0) + ((cc.keywords && cc.keywords.length) ? 300 : 0);
+                  if (C.hand.filter(function(x){ return x.name === h.name; }).length > 1) v -= 1500; // 重複は真っ先に回す
+                  return v;
+                };
+                let bestF = -1, bestV = Infinity;
+                C.hand.forEach(function(h, i){ if (fodderOkG(h) && keepVal(h) < bestV){ bestV = keepVal(h); bestF = i; } });
+                idx = bestF;
+              }
+              if (idx < 0 && cpuIsMasterPlus()){
                 // 達人：裏向きに回すのはまず余っている同名カード（手札の重複）から。
                 // ただし冥府発動を持つマホウは裏マリョクにすると後で撃てなくなるので温存し（ハセの裏マリョク管理）、
                 // 今ターン置けるハイケイもコストに回さない
@@ -12070,7 +12255,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
                 idx = C.hand.findIndex(function(h){ return cnt[h.name] > 1 && fodderOk(h); });
                 if (idx < 0) idx = C.hand.findIndex(function(h){ return CARD[h.name].type === "S" && fodderOk(h); });
               }
-              if (idx < 0) idx = C.hand.findIndex(function(h){ return CARD[h.name].type === "S" && !isHaikeiCard(CARD[h.name]) && !isMaryokuCard(CARD[h.name]) && !(S.cpuLevel === "master" && (CARD[h.name].lk === "meifu" || legacyKind(h.name) === "meifu")); });
+              if (idx < 0) idx = C.hand.findIndex(function(h){ return CARD[h.name].type === "S" && !isHaikeiCard(CARD[h.name]) && !isMaryokuCard(CARD[h.name]) && !(cpuIsMasterPlus() && (CARD[h.name].lk === "meifu" || legacyKind(h.name) === "meifu")); });
               if (idx < 0){
                 let best = -1, bestPow = Infinity;
                 C.hand.forEach(function(h, i){ const c = CARD[h.name]; if (c.type === "I" && c.power < bestPow){ bestPow = c.power; best = i; } });
@@ -12110,7 +12295,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         for (const h of C.hand.slice()){
           const c = CARD[h.name];
           if (isHaikeiCard(c) && canUseCard(C, c).ok && !socratesBlocked("C")){
-            if (S.cpuLevel === "master"){
+            if (cpuIsMasterPlus()){
               // 達人（ブログ研究：ゼンロス／やた）：ハイケイはコストが掛からないので出しがちだが、
               // 必要分だけ置き、余分は手札に「がめる」（張り直し・捨て札・魔力コスト用）
               const foeStowe = G.P.field.some(function(f){ return f.name === "ハリエット・ビーチャー・ストウ" && !f.faceDown; });
@@ -12150,8 +12335,8 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           if (S.cpuLevel === "novice" && Math.random() < 0.3){
             const u = usable[Math.floor(Math.random() * usable.length)];
             cand = u.h; candFree = u.fr; // 見習い：たまに最強でないイジンを出す
-          } else if (S.cpuLevel === "master"){
-            // 達人：パワーの大きさだけでなく、出した瞬間に相手の場を崩せるか（召喚時除去）と、
+          } else if (cpuIsMasterPlus()){
+            // 凡人（旧達人）／達人：パワーの大きさだけでなく、出した瞬間に相手の場を崩せるか（召喚時除去）と、
             // そのまま攻撃に回れるか（即応）も評価して出す順番を決める（強い人の「除去って殴る」順序）
             let bestScore = -Infinity;
             const foeEngine = G.P.field.some(function(f){ return ["鑑真", "ハリエット・ビーチャー・ストウ", "行基", "ピョートル大帝"].indexOf(f.name) >= 0; });
@@ -12161,6 +12346,16 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
               if (G.P.field.length && cc.text && cc.text.indexOf("戦場に置かれたとき") >= 0 && cc.text.indexOf("破壊") >= 0) sc += foeEngine ? 2200 : 1200; // 北条政子・源頼朝などの召喚時除去。相手のエンジン（鑑真・ストウ等）は最優先で潰す（ハセ）
               if (hasKwEff("C", u.h, "即応")) sc += 600; // 出したターンから圧をかけられる
               if (["鑑真", "ハリエット・ビーチャー・ストウ", "行基", "ピョートル大帝"].indexOf(u.h.name) >= 0) sc += 800; // 自分のエンジン系は早出しが価値になる
+              if (cpuIsGrandmaster()){
+                // 新達人の追加評価：キーワードの圧・受け性能と、コスト効率、詰め局面の即応を上乗せする
+                if (pressureOf("C", u.h) >= 2) sc += 700; // プレッシャー持ちはガーディアンを複数枚削れる
+                if (hasKwEff("C", u.h, "ドレイン")) sc += 400;
+                if (hasKwEff("C", u.h, "勝鬨")) sc += 400;
+                if (hasKwEff("C", u.h, "ウォッチャー")) sc += 300; // 攻めても受けに残れる
+                if (cc.level > 0) sc += Math.min(500, (cc.power || 0) / cc.level * 0.15); // 軽くて強い札を優先
+                if (G.P.guardians.length <= 1 && hasKwEff("C", u.h, "即応")) sc += 800; // 相手の守りが薄いターンは即応で詰めにいく
+                if (u.h.name === "岡田以蔵") sc += 250 * G.P.grave.filter(function(g){ return CARD[g.name] && CARD[g.name].type === "I"; }).length; // 以蔵は相手の墓地が育つほど価値が上がる（effPowerにも含まれるが順番決めでさらに重み付け）
+              }
               if (sc > bestScore){ bestScore = sc; cand = u.h; candFree = u.fr; }
             });
           } else {
@@ -12170,7 +12365,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           // 達人（ブログ研究：やた）：除去イジンは有限リソースなので「役割を果たせる時に出す」。
           // 対象がおらず、出せるのがその除去イジンだけで、盤面でも負けていないなら召喚権ごと温存する。
           // 逆に盤面で負けているときは毎ターン召喚を途切れさせない方を優先し、温存しない（藤山の検証）
-          if (S.cpuLevel === "master" && !candFree){
+          if (cpuIsMasterPlus() && !candFree){
             const ccH = CARD[cand.name];
             const isRemoval = !!(ccH.text && ccH.text.indexOf("戦場に置かれたとき") >= 0 && ccH.text.indexOf("破壊") >= 0);
             const hasOther = usable.some(function(u){ return u.h.uid !== cand.uid; });
@@ -12202,7 +12397,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           if (!f2m || !f2m.mahou) continue;
           if (!canUseCard(C, c).ok || mahouPayableCount("C") < mahouCostOf("C", c)) continue; // ルター：裏向きはコストにできない
           if (f2m.cpuUse && !f2m.cpuUse("C", h) && !(S.cpuLevel === "novice" && Math.random() < 0.4)) continue; // 見習い：たまに無駄なタイミングで使う
-          if (S.cpuLevel === "master" && (CARD[h.name].text || "").indexOf("ドロー") >= 0){
+          if (cpuIsMasterPlus() && (CARD[h.name].text || "").indexOf("ドロー") >= 0){
             // 達人（ブログ研究：ゼンロス）：コスト付きドローは吟味してから撃つ。
             // 手札が溢れているときは撃たず、コストで魔力レベルが落ちて手札のキーイジン
             // （レベル5以上）が出せなくなる撃ち方もしない（「あえて使わない」判断）
@@ -12215,6 +12410,28 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
                 let drop = 0;
                 paySorted.slice(0, costD).forEach(function(m){ drop += m.faceUp ? CARD[m.name].level : 1; });
                 if (manaInfo(C).levelSum - drop < keyNeed) continue;
+              }
+            }
+          }
+          if (cpuIsGrandmaster()){
+            // 新達人のカードの使いどころ：除去・妨害は価値の高い対象がいる時だけ撃ち、
+            // ドローは手札が細い時だけ撃つ。無駄打ちを旧達人（現凡人）よりさらに減らす
+            const txG = CARD[h.name].text || "";
+            const foeMaxPow = G.P.field.reduce(function(s, f){ return Math.max(s, effPower("P", f)); }, 0);
+            const foeEngineG = G.P.field.some(function(f){ return ["鑑真", "ハリエット・ビーチャー・ストウ", "行基", "ピョートル大帝"].indexOf(f.name) >= 0; });
+            const isRemovalG = txG.indexOf("相手") >= 0 && (txG.indexOf("破壊") >= 0 || txG.indexOf("裏返し") >= 0 || txG.indexOf("手札に戻") >= 0 || txG.indexOf("魔力ゾーンに置") >= 0);
+            if (isRemovalG && G.P.field.length && foeMaxPow < 3000 && !foeEngineG && !G.P.haikei.length) continue; // 小物しかいない盤面に除去を切らない
+            if (txG.indexOf("ドロー") >= 0 && C.hand.length >= 6) continue; // ドローは手札5枚以下でだけ（凡人の基準7枚より厳しく温存）
+            // コストで魔力レベルが落ちて、手札のキーイジン（Lv5以上）が出せなくなる撃ち方は、
+            // 相手のエース（パワー4000以上）を処理できる場合に限る（ドロー以外にも適用を広げる）
+            const costG = mahouCostOf("C", c);
+            if (costG > 0 && foeMaxPow < 4000){
+              const keyNeedG = Math.max.apply(null, C.hand.filter(function(x){ return x.uid !== h.uid && CARD[x.name].type === "I" && CARD[x.name].level >= 5; }).map(function(x){ return CARD[x.name].level; }).concat([0]));
+              if (keyNeedG > 0){
+                const paySortedG = C.maryoku.slice().sort(function(a, b){ if (a.faceUp !== b.faceUp) return a.faceUp ? 1 : -1; return CARD[a.name].level - CARD[b.name].level; });
+                let dropG = 0;
+                paySortedG.slice(0, costG).forEach(function(m){ dropG += m.faceUp ? CARD[m.name].level : 1; });
+                if (manaInfo(C).levelSum - dropG < keyNeedG) continue;
               }
             }
           }
@@ -12264,8 +12481,9 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         if (S.cpuLevel === "novice" && attackers.length && Math.random() < 0.3){
           attackers = attackers.filter(function(){ return Math.random() < 0.6; }); // 見習い：たまに攻撃をためらう
         }
-        if (S.cpuLevel === "master" && attackers.length && !G.over){
-          attackers = masterPickAttackers(attackers); // 達人：強い人の攻撃原則で宣言するイジンを選ぶ
+        if (cpuIsMasterPlus() && attackers.length && !G.over){
+          // 凡人＝旧達人の攻撃原則、新達人＝相手の返しまで読む精密版で宣言するイジンを選ぶ
+          attackers = cpuIsGrandmaster() ? grandmasterPickAttackers(attackers) : masterPickAttackers(attackers);
         }
         if (attackers.length && !G.over){
           attackers.forEach(function(f){ f.sleeping = true; });
@@ -12584,15 +12802,16 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
 
       // CPU blocking AI (when player attacks)
       // 【難易度の配線】先行・後攻モーダル（#overlay-first）の .diff-btn で選んだ値が S.cpuLevel に保持され、
-      // ここでブロック割り当てが3分岐する。再戦時も btn-rematch → askFirstAndStart で同じモーダルが開き、選び直せる。
-      //   達人(master) → cpuAssignBlockersMaster（勝てる最小コストの組み合わせ探索・ガーディアン温存）
-      //   凡人(normal) → この関数本体（勝ち→引き分け→ガーディアン→最弱イジンの順）
+      // ここでブロック割り当てが分岐する。再戦時も btn-rematch → askFirstAndStart で同じモーダルが開き、選び直せる。
+      //   達人(master) → cpuAssignBlockersGrandmaster（全アタッカー横断の組み合わせ探索・相打ち精密計算）
+      //   凡人(normal) → cpuAssignBlockersMaster（旧達人：勝てる最小コストの組み合わせ探索・ガーディアン温存）
       //   見習い(novice) → cpuAssignBlockersNovice（ランダム気味の割り当て）
-      // 効果の対象選びは fxPickOne、召喚・マホウ・攻撃の判断は cpuTurn 内の S.cpuLevel 分岐も参照。
-      // 達人はさらに、対戦開始時にデッキが大会優勝レシピ基盤へ差し替わり（decideFirst → buildMasterDeck）、
-      // 攻撃宣言は masterPickAttackers（リーサル以外は総攻撃しない・受けを残す）で選ぶ。
+      // 効果の対象選びは fxPickOne、召喚・マホウ・攻撃の判断は cpuTurn 内の cpuIsMasterPlus / cpuIsGrandmaster 分岐も参照。
+      // デッキは対戦開始時に難易度で差し替わる（decideFirst：凡人＝buildMasterDeck、達人＝buildGrandmasterDeck）。
+      // 攻撃宣言は凡人＝masterPickAttackers、達人＝grandmasterPickAttackers（精密リーサル＋相手の返し読み）で選ぶ。
       function cpuAssignBlockers(attackers){
-        if (S.cpuLevel === "master") return cpuAssignBlockersMaster(attackers);
+        if (S.cpuLevel === "master") return cpuAssignBlockersGrandmaster(attackers);
+        if (S.cpuLevel === "normal") return cpuAssignBlockersMaster(attackers);
         if (S.cpuLevel === "novice") return cpuAssignBlockersNovice(attackers);
         const G = S.G, C = G.C;
         const assign = new Map();
@@ -12877,6 +13096,244 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           chosen.splice(idx, 1);
         }
         return chosen;
+      }
+
+      /* ================= 新・達人（grandmaster）の読み =================
+         凡人（旧達人）との差は3点：
+         ①リーサル判定が精密：ブロッカーの割り当てを「組み合わせのマッチング」で解き、
+           貪欲な割り当てでは止められる攻撃を「止められない」と誤判定しない
+         ②攻撃選択が2手先：攻撃後の盤面で「相手の次のターンの攻撃を何体で受けられるか」
+           まで計算し、受けきれなくなる攻撃には大きなペナルティを課す
+         ③防御が全アタッカー横断の組み合わせ探索：1体ずつ貪欲に受けるのではなく、
+           全体の損失（自軍の損失−倒せたアタッカーの価値）が最小になる割り当てを選ぶ。
+           相打ち計算も精密化し、エンジン系イジンをブロッカーで失う追加コストまで見る */
+      function gmRikyuActive(){
+        const G = S.G; if (!G) return false;
+        return ["P", "C"].some(function(k){ return G[k].haikei.some(function(h){ return h.name === "森閑たる離宮" && !h.faceDown; }); });
+      }
+      function gmLegacyVal(name){
+        const kind = legacyKind(name) || (CARD[name] && CARD[name].lk) || null;
+        if (gmRikyuActive()) return kind === "meifu" ? 1200 : 0;
+        if (!kind) return (CARD[name] && CARD[name].legacyText) ? 800 : 0;
+        return ({ draw: 1500, maryokuka: 1200, fukugen: 1200, meifu: 1800, kodama: 2000, hankon: 2000, soshin: 1800, tefuda: 1000, hand: 1000, deckUD: 600 })[kind] || 1000;
+      }
+      function gmIjinVal(pow){ return pow * 0.5 + 2000; }
+      // 防御側がアタッカー全員を必要体数ブロックできるかを、二部マッチングで厳密に解く。
+      // ブロッカー側の単位は「イジン1体／ガーディアン1体」で、アタッカーごとに
+      // pressureOf 体の枠（スロット）を作り、効くブロッカー（effBlockerCount>0）だけを割り当てる
+      function gmCanAllBeBlocked(atkList, defKey, atkKey){
+        const DEF = S.G[defKey];
+        const units = [];
+        DEF.field.filter(function(f){ return canBlockIjin(defKey, f); }).forEach(function(f){ units.push({ kind: "ijin", uid: f.uid, name: f.name }); });
+        DEF.guardians.filter(function(g){ return !g.sleeping; }).forEach(function(g){ units.push({ kind: "guardian", uid: g.uid, name: g.name }); });
+        const slots = [];
+        atkList.forEach(function(atk){ const need = pressureOf(atkKey, atk); for (let i = 0; i < need; i++) slots.push(atk); });
+        if (!slots.length) return true;
+        if (units.length < slots.length) return false;
+        const matchTo = new Array(units.length).fill(-1);
+        function tryKuhn(si, seen){
+          for (let ui = 0; ui < units.length; ui++){
+            if (seen[ui]) continue;
+            if (effBlockerCount(atkKey, defKey, slots[si], [units[ui]]) <= 0) continue;
+            seen[ui] = true;
+            if (matchTo[ui] < 0 || tryKuhn(matchTo[ui], seen)){ matchTo[ui] = si; return true; }
+          }
+          return false;
+        }
+        for (let si = 0; si < slots.length; si++){
+          const seen = new Array(units.length).fill(false);
+          if (!tryKuhn(si, seen)) return false;
+        }
+        return true;
+      }
+      // 新達人の攻撃宣言：精密リーサル→全攻撃セットを「相手の最適防御＋相手の返し」まで
+      // シミュレーションして最も得なセットを選ぶ。得にならないターンは攻撃しない
+      function grandmasterPickAttackers(cands){
+        const G = S.G, C = G.C, P = G.P;
+        const usable = cands.filter(function(f){ return effPower("C", f) >= 1; });
+        if (!usable.length) return [];
+        if (!gmCanAllBeBlocked(usable, "P", "C")) return usable.slice(); // 精密リーサル：どう割り当てても止めきれない
+        const blockIjin = P.field.filter(function(f){ return canBlockIjin("P", f); });
+        if (!blockIjin.length) return usable.slice(); // 受けがガーディアンしかないなら全員で削る（アタッカーは残る）
+        const GUARD_VALUE = 2000, GUARD_LEGACY = gmRikyuActive() ? 0 : 400;
+        function simulate(list){
+          const pool = blockIjin.map(function(f){ return { uid: f.uid, name: f.name, pow: blkPower("P", f), used: false }; });
+          let guards = P.guardians.filter(function(g){ return !g.sleeping; }).length;
+          const guardUid = guards ? P.guardians.find(function(g){ return !g.sleeping; }).uid : -1;
+          let cpuLoss = 0, foeLoss = 0, foeIjinDead = 0, foeGuardDead = 0, cpuDead = 0;
+          const sorted = list.slice().sort(function(a, b){ return effPower("C", b) - effPower("C", a); });
+          for (const atk of sorted){
+            const aPow = effPower("C", atk), need = pressureOf("C", atk);
+            const usableB = pool.filter(function(b){ return !b.used && effBlockerCount("C", "P", atk, [{ kind: "ijin", uid: b.uid, name: "" }]) > 0; });
+            const canGuard = guards > 0 && effBlockerCount("C", "P", atk, [{ kind: "guardian", uid: guardUid }]) > 0;
+            const options = [];
+            const over = usableB.filter(function(b){ return b.pow > aPow; }).sort(function(a, b){ return a.pow - b.pow; })[0];
+            if (over) options.push({ foe: 0, cpu: gmIjinVal(aPow), use: [over], ik: 0, gk: 0, cd: 1 });
+            const tie = usableB.find(function(b){ return b.pow === aPow; });
+            if (tie) options.push({ foe: gmIjinVal(aPow) - gmLegacyVal(tie.name), cpu: gmIjinVal(aPow), use: [tie], ik: 1, gk: 0, cd: 1 });
+            {
+              const weak = usableB.filter(function(b){ return b.pow < aPow; }).sort(function(a, b){ return a.pow - b.pow; });
+              let sum = 0; const grp = [];
+              for (const b of weak){ grp.push(b); sum += b.pow; if (sum >= aPow) break; }
+              if (grp.length > 1 && sum >= aPow) options.push({ foe: grp.reduce(function(s, b){ return s + gmIjinVal(b.pow) - gmLegacyVal(b.name); }, 0), cpu: gmIjinVal(aPow), use: grp, ik: grp.length, gk: 0, cd: 1 });
+            }
+            if (canGuard) options.push({ foe: (GUARD_VALUE - GUARD_LEGACY) * need, cpu: 0, use: [], guards: need, ik: 0, gk: need, cd: 0 });
+            {
+              const weakAll = usableB.slice().sort(function(a, b){ return a.pow - b.pow; });
+              if (weakAll.length){ const grp = weakAll.slice(0, need); options.push({ foe: grp.reduce(function(s, b){ return s + gmIjinVal(b.pow) - gmLegacyVal(b.name); }, 0), cpu: 0, use: grp, ik: grp.length, gk: 0, cd: 0 }); }
+            }
+            if (!options.length) continue;
+            options.sort(function(a, b){ return (a.foe - a.cpu) - (b.foe - b.cpu) || a.foe - b.foe; });
+            const op = options[0];
+            let assigned = op.use.length + (op.guards || 0);
+            op.use.forEach(function(b){ b.used = true; });
+            if (op.guards) guards -= op.guards;
+            foeLoss += op.foe; cpuLoss += op.cpu; foeIjinDead += op.ik || 0; foeGuardDead += op.gk || 0; cpuDead += op.cd || 0;
+            while (assigned < need){
+              if (canGuard && guards > 0){ guards--; foeLoss += GUARD_VALUE - GUARD_LEGACY; foeGuardDead++; assigned++; continue; }
+              const rest = pool.filter(function(b){ return !b.used && usableB.indexOf(b) >= 0; }).sort(function(a, b){ return a.pow - b.pow; })[0];
+              if (rest){ rest.used = true; foeLoss += gmIjinVal(rest.pow) - gmLegacyVal(rest.name); foeIjinDead++; assigned++; continue; }
+              break;
+            }
+          }
+          return { cpuLoss: cpuLoss, foeLoss: foeLoss, ijinDead: foeIjinDead, guardDead: foeGuardDead, cpuDead: cpuDead };
+        }
+        // 相手の返し読み：この攻撃のあと、相手の次ターンの攻撃体数（残る場＋召喚1体）を
+        // 自軍が何体で受けられるか。受けきれない分は「次のターンに負け筋を渡す」として重く罰する
+        function counterPenalty(list, r){
+          let poolN = C.guardians.filter(function(g){ return !g.sleeping; }).length;
+          C.field.forEach(function(f){
+            if (list.indexOf(f) >= 0){ if (hasKwEff("C", f, "ウォッチャー")) poolN++; }
+            else if (canBlockIjin("C", f)) poolN++;
+          });
+          poolN += C.maryoku.filter(function(m){ return standEligible("C", m); }).length;
+          const threat = Math.max(0, P.field.length - r.ijinDead) + 1;
+          return Math.max(0, threat - poolN) * 4000;
+        }
+        let best = null;
+        function consider(set){
+          if (!set.length) return;
+          const r = simulate(set);
+          if (r.foeLoss <= 0) return;
+          const net = r.foeLoss - r.cpuLoss - counterPenalty(set, r);
+          // チップアタック抑制は凡人より厳しく：ガーディアンだけ削って2枚以上残す攻撃は、よほど得でない限りしない
+          if (r.ijinDead === 0 && r.guardDead > 0 && P.guardians.length - r.guardDead >= 2 && net < 2500) return;
+          if (!best || net > best.net || (net === best.net && r.foeLoss > best.foeLoss)) best = { set: set.slice(), net: net, foeLoss: r.foeLoss };
+        }
+        if (usable.length <= 6){
+          const n = usable.length;
+          for (let mask = 1; mask < (1 << n); mask++){
+            const set = [];
+            for (let i = 0; i < n; i++) if (mask & (1 << i)) set.push(usable[i]);
+            consider(set);
+          }
+        } else {
+          const ordered = usable.slice().sort(function(a, b){ return effPower("C", b) - effPower("C", a); });
+          for (let k = 1; k <= ordered.length; k++) consider(ordered.slice(0, k));
+          ordered.forEach(function(f){ consider([f]); });
+        }
+        return (best && best.net > 0) ? best.set : [];
+      }
+      // 新達人のブロック割り当て：全アタッカー横断で「自軍の損失−倒せたアタッカーの価値」が
+      // 最小になる組み合わせを探索する。ブロッカーの生死は解決ルールどおり精密に計算する
+      // （イジンブロッカーは自分のブロックパワーがアタッカー以下なら破壊される／
+      //   アタッカーはブロッカーの合計が自分のパワー以上なら破壊される／ガーディアンは倒れても倒せない）
+      function cpuAssignBlockersGrandmaster(attackers){
+        const G = S.G, C = G.C;
+        const ENGINE = ["鑑真", "ハリエット・ビーチャー・ストウ", "行基", "ピョートル大帝"];
+        const allUnits = [];
+        C.field.filter(function(f){ return canBlockIjin("C", f); }).forEach(function(f){ allUnits.push({ kind: "ijin", uid: f.uid, name: f.name, pow: blkPower("C", f), stand: false }); });
+        C.maryoku.filter(function(m){ return standEligible("C", m); }).forEach(function(m){ allUnits.push({ kind: "ijin", uid: m.uid, name: m.name, pow: blkPower("C", { name: m.name, uid: m.uid }), stand: true }); });
+        C.guardians.filter(function(g){ return !g.sleeping; }).forEach(function(g){ allUnits.push({ kind: "guardian", uid: g.uid, name: g.name, pow: 0, stand: false }); });
+        function unitLoss(u, aPow){
+          if (u.kind === "guardian") return aPow >= 1 ? (2000 - (gmRikyuActive() ? 0 : 400)) : 0;
+          if (u.pow > aPow) return 0; // 勝って生き残るブロッカーは損なし
+          let v = gmIjinVal(u.pow) - gmLegacyVal(u.name);
+          if (ENGINE.indexOf(u.name) >= 0) v += 1200; // エンジンを失う追加コスト
+          return v;
+        }
+        function groupEval(atk, grp){
+          const aPow = effPower("P", atk), need = pressureOf("P", atk);
+          if (grp.length < need) return { cost: 100000 + (need - grp.length) * 20000, atkDies: false }; // 受けきれない攻撃は即敗北なので最重ペナルティ
+          let sum = 0;
+          grp.forEach(function(u){ if (u.kind === "ijin") sum += u.pow; });
+          let atkDies = sum >= aPow;
+          if (!atkDies && aPow <= 4000 && grp.some(function(u){ return u.kind === "guardian"; }) && haikeiActive(C, "魔除けの社") && !haikeiDisabled("C")) atkDies = true;
+          let cost = 0;
+          grp.forEach(function(u){ cost += unitLoss(u, aPow); });
+          if (atkDies) cost -= gmIjinVal(aPow);
+          return { cost: cost, atkDies: atkDies };
+        }
+        function eligible(u, atk){
+          if (u.stand){
+            const tmp = { uid: u.uid, name: u.name, sleeping: false, summonedTurn: G.round, stood: true };
+            C.field.push(tmp);
+            const ok = effBlockerCount("P", "C", atk, [{ kind: "ijin", uid: u.uid, name: u.name }]) > 0;
+            C.field.pop();
+            return ok;
+          }
+          return effBlockerCount("P", "C", atk, [u]) > 0;
+        }
+        function candidatesFor(atk, freeUnits){
+          const elig = freeUnits.filter(function(u){ return eligible(u, atk); });
+          const need = pressureOf("P", atk);
+          const groups = [[]];
+          function combos(k){
+            const cur = [];
+            (function rec(start){
+              if (cur.length === k){ groups.push(cur.slice()); return; }
+              for (let i = start; i < elig.length; i++){ cur.push(elig[i]); rec(i + 1); cur.pop(); }
+            })(0);
+          }
+          if (elig.length) combos(Math.min(need, elig.length));
+          if (need + 1 <= elig.length) combos(need + 1);
+          const keep = attackers.length > 4 ? 8 : 12;
+          return groups.map(function(g){ return { grp: g, ev: groupEval(atk, g) }; }).sort(function(a, b){ return a.ev.cost - b.ev.cost; }).slice(0, keep);
+        }
+        const sorted = attackers.slice().sort(function(a, b){ return (pressureOf("P", b) - pressureOf("P", a)) || (effPower("P", b) - effPower("P", a)); });
+        let bestTotal = Infinity, bestAssign = null;
+        const used = new Set(), curAssign = new Map();
+        function dfs(i, total){
+          if (total >= bestTotal) return;
+          if (i >= sorted.length){
+            bestTotal = total; bestAssign = new Map();
+            curAssign.forEach(function(v, k){ bestAssign.set(k, v.slice()); });
+            return;
+          }
+          const atk = sorted[i];
+          const freeUnits = allUnits.filter(function(u){ return !used.has(u.uid); });
+          const cands = candidatesFor(atk, freeUnits);
+          for (const cand of cands){
+            if (total + cand.ev.cost >= bestTotal && bestAssign) break;
+            cand.grp.forEach(function(u){ used.add(u.uid); });
+            curAssign.set(atk.uid, cand.grp.map(function(u){ return { kind: u.kind, uid: u.uid, name: u.name, stand: u.stand }; }));
+            dfs(i + 1, total + cand.ev.cost);
+            curAssign.delete(atk.uid);
+            cand.grp.forEach(function(u){ used.delete(u.uid); });
+          }
+        }
+        dfs(0, 0);
+        const assign = new Map();
+        if (bestAssign){
+          bestAssign.forEach(function(bs, atkUid){
+            const out = [];
+            bs.forEach(function(b){
+              if (b.stand){
+                const sIdx = C.maryoku.findIndex(function(x){ return x.uid === b.uid; });
+                if (sIdx < 0) return;
+                const sCard = C.maryoku.splice(sIdx, 1)[0];
+                const sNi = { uid: sCard.uid, name: sCard.name, sleeping: false, summonedTurn: G.round, stood: true };
+                C.field.push(sNi);
+                log("CPUは【スタンド】！「" + sNi.name + "」が魔力ゾーンから表向きになってブロックに参加した！");
+                setTicker("CPUが【スタンド】「" + sNi.name + "」を表向きにしてブロック");
+                showCallout("stand", "『" + sNi.name + "』");
+                out.push({ kind: "ijin", uid: sNi.uid, name: sNi.name });
+              } else out.push({ kind: b.kind, uid: b.uid, name: b.name });
+            });
+            if (out.length) assign.set(atkUid, out);
+          });
+        }
+        return assign;
       }
 
       // 見習いのブロック割り当て：割り当て自体はするが中身はランダム気味（強いイジンの無駄遣い・ガーディアンの早切りが起きる）
@@ -13380,7 +13837,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           C.field.forEach(function(f){ if (f.sleeping && !f.faceDown && effPower("C", f) >= 1 && (f.summonedTurn < G.round || hasKwEff("C", f, "即応")) && !attackers.some(function(a){ return a.uid === f.uid; })) attackers.push(f); });
         }
         if (!attackers.length) return false;
-        if (S.cpuLevel === "master"){ attackers = masterPickAttackers(attackers); if (!attackers.length) return false; } // 追加バトルでも達人の攻撃原則で選ぶ
+        if (cpuIsMasterPlus()){ attackers = cpuIsGrandmaster() ? grandmasterPickAttackers(attackers) : masterPickAttackers(attackers); if (!attackers.length) return false; } // 追加バトルでも難易度に応じた攻撃原則で選ぶ
         attackers.forEach(function(f){ f.sleeping = true; });
         await greenSleepCheck();
         G.declaredAttackers = attackers.length;
@@ -13531,7 +13988,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           const diff = p - c.power;
           powHtml = '<div class="mp"'+(p < 0 ? ' style="color:#ff9d87;"' : '')+'>'+p+'<small>'+(diff !== 0 ? " ("+(diff>0?"+":"")+diff+")" : " パワー")+'</small></div>';
         } else {
-          powHtml = '<div class="mp" style="color:var(--ink2); font-size:.6rem;">'+c.color+'色</div>';
+          powHtml = '<div class="mp" style="color:var(--ink2); font-size:.6rem;">'+(opts.colorOverride || c.color)+'色</div>';
         }
         div.innerHTML =
           '<div class="mt"><span>Lv'+c.level+'</span><span>'+classOf(c)+'</span></div>' +
@@ -13543,8 +14000,8 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         const div = document.createElement(opts.onTap ? "button" : "div");
         if (opts.onTap) div.type = "button";
         div.className = "mini" + (opts.cls ? " " + opts.cls : "");
-        div.style.setProperty("--cc", colorHex(c.color));
-        div.style.borderColor = colorHex(c.color);
+        div.style.setProperty("--cc", colorHex(opts.colorOverride || c.color));
+        div.style.borderColor = colorHex(opts.colorOverride || c.color);
         function addBadge(){
           if (opts.badge){ const s = document.createElement("span"); s.className = opts.badgeCls; s.textContent = opts.badge; div.appendChild(s); }
         }
@@ -13568,7 +14025,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           addBadge();
         }
         if (opts.onTap) { div.classList.add("tappable"); div.addEventListener("click", opts.onTap); }
-        else if (opts.zoomName) { div.classList.add("tappable"); div.dataset.zoomname = opts.zoomName; } // 拡大表示は document 側の委譲リスナーで受ける（再描画で要素が差し替わっても取りこぼさない）
+        else if (opts.zoomName) { div.classList.add("tappable"); div.dataset.zoomname = opts.zoomName; if (opts.zoomColor) div.dataset.zoomcolor = opts.zoomColor; } // 拡大表示は document 側の委譲リスナーで受ける（再描画で要素が差し替わっても取りこぼさない）
         return div;
       }
       function backCard(label, cls, onTap){
@@ -13797,7 +14254,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
             // 防御フェイズ中、スタンドできない魔力ゾーンのカードはタップできないので暗くする（スタンド可のものだけ金枠で残す）
             const dimCls = (G.mode === "defense" && !(sideKey === defKey && !m.faceUp && standEligible(sideKey, m))) ? " def-dim" : "";
             if (m.faceUp){
-              const el = miniCard({ name: m.name, cls: "maryoku" + hlCls + dimCls, zoomName: m.name }); // 表向きマリョクもタップで詳細（拡大表示）を開く
+              const el = miniCard({ name: m.name, cls: "maryoku" + hlCls + dimCls, zoomName: m.name, colorOverride: sideCardColor(side, m.name), zoomColor: sideCardColor(side, m.name) }); // 表向きマリョクもタップで詳細（拡大表示）を開く
               mz.appendChild(el);
             } else if (G.mode === "defense" && sideKey === defKey && standEligible(sideKey, m)){
               // スタンドの実行もポップアップシートに一本化。マット上では「スタンド可」の目印だけ出す
@@ -14063,14 +14520,14 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         const b = document.createElement("button");
         b.dataset.uid = h.uid; // PCポップオーバーの表示位置の基準に使う
         b.className = "hand-card" + (G.selHandUid === h.uid ? " sel" : "");
-        b.style.setProperty("--cc", colorHex(c.color));
-        b.style.borderColor = colorHex(c.color);
+        b.style.setProperty("--cc", colorHex(sideCardColor(G[VK], h.name)));
+        b.style.borderColor = colorHex(sideCardColor(G[VK], h.name));
         function fillText(){
           b.classList.remove("has-img");
           b.innerHTML =
             '<div class="mt"><span>'+(h.name === "テーブルターニング" ? "Lv"+G[foeKeyOf(VK)].hand.length+"※" : "Lv"+c.level)+'</span><span>'+classOf(c)+'</span></div>' +
             '<div class="mn">'+h.name+'</div>' +
-            (c.type === "I" ? '<div class="mp">'+c.power+'<small> パワー</small></div>' : '<div class="mp" style="color:var(--ink2); font-size:.6rem;">'+c.color+'色</div>');
+            (c.type === "I" ? '<div class="mp">'+c.power+'<small> パワー</small></div>' : '<div class="mp" style="color:var(--ink2); font-size:.6rem;">'+sideCardColor(G[VK], h.name)+'色</div>');
         }
         const url = cardImg(h.name);
         if (url){
@@ -14084,7 +14541,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         b.addEventListener("click", function(){
           // 行動を選べない場面（相手ターン・防御中など）と、選択中カードの再タップは「詳細を見る」として拡大表示を開く
           // （以前はどちらの場合も無反応で、詳細を見たくて押しても反応しないように見えた）
-          if (G.mode !== "main" || G.turn !== VK || G.selHandUid === h.uid){ showZoom(h.name); return; }
+          if (G.mode !== "main" || G.turn !== VK || G.selHandUid === h.uid){ showZoom(h.name, false, sideCardColor(G[VK], h.name)); return; }
           G.selHandUid = h.uid;
           renderBattle();
         });
@@ -14231,13 +14688,13 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         if (window.innerWidth >= 1024) panel.classList.add("pop");
         else { panel.classList.remove("pop"); panel.style.left = ""; panel.style.top = ""; }
         $("ap-name").textContent = h.name;
-        $("ap-meta").textContent = classOf(c) + " ・ " + c.color + "色 ・ " + (c.name === "テーブルターニング" ? "実効Lv" + G[foeKeyOf(G.turn)].hand.length + "（相手の手札枚数）" : "Lv" + c.level) + (c.type === "I" ? " ・ パワー " + c.power : "") + (c.trait ? " ・ 特性：" + c.trait : "");
+        $("ap-meta").textContent = classOf(c) + " ・ " + sideCardColor(P, h.name) + "色 ・ " + (c.name === "テーブルターニング" ? "実効Lv" + G[foeKeyOf(G.turn)].hand.length + "（相手の手札枚数）" : "Lv" + c.level) + (c.type === "I" ? " ・ パワー " + c.power : "") + (c.trait ? " ・ 特性：" + c.trait : "");
         const apImg = $("ap-img");
         const aurl = cardImg(h.name);
         if (aurl){
           apImg.src = aurl; apImg.alt = h.name; apImg.classList.remove("hidden");
           apImg.onerror = function(){ apImg.classList.add("hidden"); };
-          apImg.onclick = function(){ showZoom(h.name); };
+          apImg.onclick = function(){ showZoom(h.name, false, sideCardColor(P, h.name)); };
         } else { apImg.classList.add("hidden"); apImg.onclick = null; }
         const txt = $("ap-text");
         if (c.text){ txt.innerHTML = brHtml(c.text + (c.legacyText ? "\n" + c.legacyText : "") + fxNote(c.name)); txt.classList.remove("hidden"); }
@@ -14275,7 +14732,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         }
         const zb = document.createElement("button");
         zb.textContent = "カードを拡大";
-        zb.addEventListener("click", function(){ showZoom(h.name); });
+        zb.addEventListener("click", function(){ showZoom(h.name, false, sideCardColor(P, h.name)); });
         btns.appendChild(zb);
         const close = document.createElement("button");
         close.textContent = "閉じる";
@@ -14644,6 +15101,9 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         // 防御／解決シートを「盤面を見る」で閉じている間は、スナップショットで開き直さない
         if (prev && prev.mode === NG.mode && NG.mode === "defense") NG.defPopupOpen = prev.defPopupOpen;
         if (prev && prev.mode === NG.mode && NG.mode === "resolvePick") NG.resPopupOpen = prev.resPopupOpen;
+        // ゲスト側でもヒエロスガモスの色は各デッキの色で決める（P＝自分のデッキ、C＝相手のデッキ）
+        NG.P.deckColors = parseDeckColors(NET.myColorLabel, NET.myColor); NG.P.hierosColor = hierosColorForDeck(NG.P.deckColors);
+        NG.C.deckColors = parseDeckColors(NET.foeColorLabel, NET.foeColor); NG.C.hierosColor = hierosColorForDeck(NG.C.deckColors);
         S.G = NG;
       }
 
@@ -14976,10 +15436,10 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           S.playerColor = NET.myColor; S.cpuColor = NET.foeColor;
           S.lastDecks.P = NET.myDeck.slice(); S.lastDecks.C = NET.foeDeck.slice();
           const firstKey = NET.first === "host" ? "P" : "C";
-          const matP = dominantColor(NET.myDeck, NET.myColor), matC = dominantColor(NET.foeDeck, NET.foeColor);
+          const matP = dominantColor(NET.myDeck, NET.myColor, parseDeckColors(NET.myColorLabel, NET.myColor)), matC = dominantColor(NET.foeDeck, NET.foeColor, parseDeckColors(NET.foeColorLabel, NET.foeColor));
           NET.started = true; NET.over = false;
           NET.evBuf = []; NET._prevSent = null; NET.stateQueue = [];
-          startGame(NET.myDeck.slice(), NET.foeDeck.slice(), firstKey);
+          startGame(NET.myDeck.slice(), NET.foeDeck.slice(), firstKey, parseDeckColors(NET.myColorLabel, NET.myColor), parseDeckColors(NET.foeColorLabel, NET.foeColor));
           NET.send({ t: "start", hostColor: NET.myColor, matP: matP, matC: matC });
           setPill("対戦中", "");
           NET.queueState(true);
