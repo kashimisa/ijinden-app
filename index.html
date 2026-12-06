@@ -2952,12 +2952,22 @@
           return;
         }
         if (abilitiesBlocked()) return;
+        // 織田信長：発動条件は「自分のエンドフェイズが開始したとき」に寝ていること。
+        // 判定はエンドフェイズの他の処理より前に、開始時点の状態で確定させる。
+        // （従来は newEndPhaseTriggers の後に判定していたため、その中の処理で
+        //   ハイケイが置かれて藤原定家が全員を起こす等、「起こす」効果が先に走ると
+        //   アタックで寝ていた信長が起きた状態で判定され、破壊されなかった）
+        // 開始時に起きていた信長は、途中で寝かされても対象にならない。
+        // 毘盧遮那仏像（greenEndPhase）の全員起こしはこの破壊より後に処理されるため、
+        // 開始時に寝ていた信長は起こされても破壊を免れないのが公式の扱い。
+        const nobusAtStart = sd.field.filter(function(f){ return f.name === "織田信長" && f.sleeping && !abilitiesLost(k, f); });
         await busotennDrain();
         await newEndPhaseTriggers(k);
-        // 織田信長：自分のエンドフェイズ開始時、寝ている信長はすべて破壊される
-        // （複数体いる場合は1体ずつ全員。能力を失っている信長は発動しない）
-        const nobus = sd.field.filter(function(f){ return f.name === "織田信長" && f.sleeping && !abilitiesLost(k, f); });
-        for (const nobu of nobus){
+        // 織田信長：開始時に寝ていた信長はすべて破壊される
+        // （複数体いる場合は1体ずつ全員。開始時点の判定で確定済みなので、
+        //   途中で起こされていても破壊される。途中で戦場を離れた信長は対象外）
+        for (const nobu of nobusAtStart){
+          if (!sd.field.some(function(f){ return f.uid === nobu.uid; })) continue;
           log("「織田信長」の能力：自分のエンドフェイズ開始時、寝ているため破壊される。");
           await processDestruction([{ sideKey: k, kind: "ijin", uid: nobu.uid }]);
           if (G.over) return;
