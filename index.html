@@ -163,6 +163,18 @@
       .panel h2{ margin:0 0 4px; font-size:1.15rem; }
       .panel .sub{ color:var(--ink2); font-size:.82rem; margin:0 0 12px; line-height:1.6; }
       .color-grid{ display:grid; grid-template-columns:repeat(5,1fr); gap:8px; }
+      /* 道場破り：名前付き敵デッキの一覧（CPU戦の対戦相手選択） */
+      .dojo-list{ display:flex; flex-direction:column; gap:8px; margin:10px 0 4px; }
+      .dojo-card{ display:flex; align-items:center; gap:10px; text-align:left; width:100%; padding:10px 12px; border-radius:10px; border:1px solid rgba(217,171,60,.35); background:rgba(255,255,255,.04); color:var(--ink); cursor:pointer; font:inherit; }
+      .dojo-card.sel{ border-color:#d9ab3c; box-shadow:0 0 0 1px #d9ab3c inset; background:rgba(217,171,60,.10); }
+      .dojo-main{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+      .dojo-name{ font-weight:700; font-size:.98rem; display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
+      .dojo-dot{ width:11px; height:11px; border-radius:50%; display:inline-block; flex:none; box-shadow:0 0 0 1px rgba(0,0,0,.45); }
+      .dojo-dot.rainbow{ background:conic-gradient(#e5484d,#f5a623,#39b54a,#3d7bd9,#9b59d0,#e5484d); }
+      .dojo-feat{ font-size:.8rem; color:var(--ink2); line-height:1.45; }
+      .dojo-src{ font-size:.68rem; color:var(--ink2); opacity:.75; line-height:1.4; }
+      .dojo-badge{ flex:none; text-align:center; font-weight:800; font-size:.78rem; color:#1a1405; background:linear-gradient(180deg,#f3d27a,#d9ab3c); border-radius:8px; padding:5px 8px; line-height:1.25; }
+      .dojo-badge small{ font-size:.65rem; font-weight:700; }
       .color-btn{
         border:2px solid var(--line); background:var(--panel2); border-radius:12px;
         padding:12px 2px 10px; display:flex; flex-direction:column; align-items:center; gap:7px;
@@ -1736,6 +1748,7 @@
           <h2 id="color2-title">② CPUのデッキの色は？</h2>
           <p class="sub" id="color2-sub">あなたのデッキ：<b id="cpu-screen-mycolor"></b></p>
           <div class="color-grid" id="grid-cpu"></div>
+          <div class="dojo-list" id="dojo-list" style="display:none;"></div>
           <button class="big-btn accent" id="btn-to-build" disabled>次へ：先行・後攻を選ぶ</button>
           <button class="ghost-btn" id="btn-back1">もどる</button>
         </div>
@@ -7948,7 +7961,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         screen: "mode",
         gameMode: "cpu",       // "cpu" | "2p"
         cpuLevel: "normal",    // "master"=達人 | "normal"=凡人 | "novice"=見習い
-        playerColor: null, cpuColor: null,
+        playerColor: null, cpuColor: null, cpuDeckId: null, cpuDeckResolved: null,
         buildTarget: "P",      // デッキ構築中の対象 "P" | "C"（2人戦のプレイヤー2）
         buildColor: null,
         buildColors: null,     // 軍団編成で選んだ色（1〜2色）。buildColor はその先頭（代表色）
@@ -8184,19 +8197,47 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         }
         return names.length >= 40 ? names.slice(0, 40) : null;
       }
-      /* ================= 新・達人デッキ（強化版自動編成） =================
-         新達人（master）のときだけ、凡人（旧達人）の優勝レシピ基盤 buildMasterDeck を
-         土台に、色ごとの勝ち筋の核（シナジー軸）を規定枚数まで確実に積み増し、
-         弱いカード（低パワーのバニラ等）をプール内の強いカードへ差し替えた強化版を使う。
-         例：紫なら「ショーダウン×4＋和宮」のロック軸を必ず含める。
-         差し替えは同名4枚まで・合計40枚を厳密に守り、カードがプールに無い色では
-         従来の buildMasterDeck にフォールバックする。 */
-      const GM_CORE = {
-        "紫": {"ショーダウン":4, "和宮":2, "スピリットアウェイ":3, "浪士集う長屋":3, "岡田以蔵":4},
-        "赤": {"源義経":4, "織田信長":4, "明智光秀":4, "連なる天守閣":3},
-        "青": {"円形闘技場":4, "楊貴妃":4, "ストーム":3, "衛青":2},
-        "緑": {"清少納言":3, "卑弥呼":4, "毘盧遮那仏像":3, "巨大古墳":3, "紫式部":2},
-        "黄": {"足利義政":4, "英傑集う大河":3, "劉備":3}
+      /* ================= 新・達人デッキ（手組み構築） =================
+         新達人（master）のときだけ、自動編成をやめ、色ごとに手組みした強い構築（40枚）を
+         そのまま持たせる。構築の根拠は、大会優勝者・上級者が公開している構築と回し方の
+         調査（2026-12-06、出典は各デッキのコメントに記載）＋既存の調査メモ
+         （ijinden-strong-player-strategy）に基づく。採用はすべてアプリ実装済みカードのみ。
+         2色が選ばれた場合は、2つの手組みを半分ずつ合成し、各色のマリョク基盤と核を
+         残したまま40枚に調整する（buildGrandmasterDeck の合成処理）。
+         検証で40枚・同名4枚まで・マリョク基盤を満たせない場合は、従来の
+         buildMasterDeck（凡人と同じ優勝レシピ基盤）にフォールバックする。 */
+      const GM_DECKS = {
+        // 紫：ショーダウンコントロール（千代コン）＋岡田以蔵。
+        //   第5弾環境の優勝最多アーキタイプ（すいーとポテト「2025年10月期 月次メタゲーム
+        //   ウォッチング」：優勝シェア28.1%）。ショーダウンで相手の手札を枯らし、
+        //   カール大帝で見せ合いに強く出て、和宮で相手の動きをロックし、中〜高レベルで
+        //   盤面を支配するのが主流型。青紫型は落日の王宮で墓地を使い回す。
+        //   ここに長屋／スピリットアウェイで相手の墓地を肥やして岡田以蔵を育てる軸を足す。
+        "紫": { label: "ショーダウンコントロール＋以蔵", cards: {"岡田以蔵":4, "長宗我部元親":2, "和宮":2, "徳川慶喜":2, "マリ・キュリー":2, "カール大帝":1, "浪士集う長屋":3, "落日の王宮":3, "ショーダウン":4, "スピリットアウェイ":3, "パープルオーブ":4, "悲しみの種":4, "ブラックブレイド":2, "ヒエロスガモス":4} },
+        // 赤：赤単・除去ビート（「除去って殴る」）。
+        //   赤紫離宮の解説（ゼンロス／やた）で示された赤の勝ち筋を単色に落とした形：
+        //   1ターン目に栄西、除去イジン（北条政子）で相手の初動を潰しながら殴り、
+        //   ロイヤリティで手札を回し、サンダーボルトで盤面とハイケイを一掃して詰める。
+        //   連なる天守閣は剣術イジン（義経・光秀・信長）のパワーを底上げする。
+        "赤": { label: "赤単・除去ビート", cards: {"栄西":4, "北条政子":4, "源義経":3, "明智光秀":3, "織田信長":3, "ロイヤリティ":3, "バレット":2, "サンダーボルト":2, "連なる天守閣":4, "レッドオーブ":4, "カンテラ":4, "喜びの種":4} },
+        // 青：青単闘技場＋徴募サブプラン。
+        //   円形闘技場は最初期から最強格のフィニッシャー（TAM-VEM「環境デッキ解説」）。
+        //   チンギス・ハンで裏マリョクをガーディアン化して闘技場の打点を増やし、
+        //   ルソーの除去とストームのバウンスでブロッカーをどかしてから総攻撃する。
+        //   鑑真＋ピョートル大帝の徴募で継戦し、楊貴妃で手札を伸ばす。
+        "青": { label: "青単闘技場", cards: {"鑑真":4, "ジャン＝ジャック・ルソー":3, "衛青":2, "チンギス・ハン":3, "ピョートル大帝":2, "楊貴妃":2, "円形闘技場":4, "ストーム":4, "リドロー":2, "ドローイング":2, "ブルーオーブ":4, "怖れの種":4, "ウォーターポット":4} },
+        // 緑：行基ターボ／清少納言ロック（執筆×ハイケイ）。
+        //   ストウ＋巨大古墳で手札とマリョクを伸ばし、行基で大量ドローと展開、
+        //   清少納言・紫式部で相手を縛り、最後は運慶・最澄級の打点か
+        //   大日本沿海輿地全図（ハイケイ6種）の特殊勝利で締める（TAM-VEM／
+        //   すいーとポテト「第4弾でパワーアップした緑黄執筆」優勝レシピの単色版）。
+        "緑": { label: "執筆ロック（行基ターボ）", cards: {"卑弥呼":3, "ハリエット・ビーチャー・ストウ":3, "司馬遷":2, "大伴家持":2, "清少納言":2, "行基":2, "運慶":1, "紫式部":1, "巨大古墳":3, "毘盧遮那仏像":2, "魔除けの社":1, "阿弥陀堂":1, "冨嶽三十六景":1, "大日本沿海輿地全図":1, "エイジング":2, "ギャザリング":1, "ポプリ":4, "グリーンオーブ":4, "怒りの種":2, "ウッドスタッフ":2} },
+        // 黄：義政宇宙。
+        //   公認大会で繰り返し優勝した単色黄の結論形（つるぺん「イジンデン黄色単色
+        //   デッキ」優勝レシピそのまま）。英傑集う大河で黄イジンに赤を持たせ、
+        //   足利義政の「召喚権+2／2ドロー」を連鎖させて並べ切り、劉備で姜維の
+        //   レベルを下げて出し、全員に即応＋ウォッチャー＋パワー+3000を与えて殴る。
+        "黄": { label: "義政宇宙", cards: {"ヴィジェ＝ルブラン":4, "劉備":4, "親鸞":4, "足利義政":4, "アイザック・ニュートン":2, "姜維":3, "メロウ":2, "カタストロフィ":1, "英傑集う大河":4, "三層の舎利殿":1, "イエローオーブ":4, "RYマーブルオーブ":4, "サンドグラス":3} }
       };
       function gmDeckCardScore(c){
         // デッキの質の物差し：素のパワーに、効果テキスト・遺業・キーワードの有無と
@@ -8209,53 +8250,193 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         if (isMahouCard(c)) return 1900 + (c.text && c.text.trim() ? 500 : 0) - (c.cost || 0) * 150 - (c.level || 0) * 30;
         return 1200;
       }
-      function buildGrandmasterDeck(color){
-        const base = buildMasterDeck(color) || buildRecommended([color]);
-        if (!base || base.length < 40) return null;
+      function gmExpandDeck(def){
+        // 手組み定義 {カード名: 枚数} を名前の配列に展開する（存在しないカードは落とす）
+        const names = [];
+        Object.keys(def.cards).forEach(function(n){
+          if (!CARD[n]) return;
+          const take = Math.max(0, Math.min(4, def.cards[n] || 0));
+          for (let i = 0; i < take; i++) names.push(n);
+        });
+        return names;
+      }
+      function gmDeckOk(names, colors){
+        // 手組みが実際に回る最低条件：40枚ちょうど／各色の表向きマリョク源が5枚以上／
+        // マリョク種別が合計11枚以上（色の起点が無くて何も出せない事故の防止）
+        if (!names || names.length !== 40) return false;
+        const mz = names.filter(function(n){ return isMaryokuCard(CARD[n]); });
+        if (mz.length < 11) return false;
+        return colors.every(function(col){
+          return mz.some(function(n){ return deckCardColor(n, colors).indexOf(col) >= 0; }) &&
+            mz.filter(function(n){ return deckCardColor(n, colors).indexOf(col) >= 0; }).length >= 5;
+        });
+      }
+      function buildGrandmasterDeck(colorInput){
+        const colors = (Array.isArray(colorInput) ? colorInput : [colorInput]).filter(function(c){ return COLORS.indexOf(c) >= 0; });
+        if (!colors.length) return null;
+        if (colors.length === 1){
+          const def = GM_DECKS[colors[0]];
+          if (def){
+            const names = gmExpandDeck(def);
+            if (gmDeckOk(names, colors)) return names;
+          }
+          const fb = buildMasterDeck(colors[0]);
+          return fb && fb.length === 40 ? fb : null;
+        }
+        // 2色：2つの手組みを半分ずつ合成する。各色の核（元リストで先に挙げたカード）と
+        // マリョク基盤を残し、弱い順に削って40枚にそろえる
         const counts = {};
-        base.slice(0, 40).forEach(function(n){ counts[n] = (counts[n] || 0) + 1; });
-        const core = GM_CORE[color] || {};
-        const isCore = function(n){ return (core[n] || 0) > 0; };
-        const mzCount = function(){ return Object.keys(counts).reduce(function(s, n){ return s + (isMaryokuCard(CARD[n]) ? counts[n] : 0); }, 0); };
-        function weakestRemovable(){
-          // 差し替えで抜く候補：核カードではなく、マリョク基盤（12枚）を割らない範囲で最も弱い1枚
+        let total = 0;
+        colors.forEach(function(col){
+          const def = GM_DECKS[col]; if (!def) return;
+          Object.keys(def.cards).forEach(function(n){
+            if (!CARD[n]) return;
+            const half = Math.max(1, Math.round((def.cards[n] || 0) / 2));
+            const add = Math.min(4 - (counts[n] || 0), half);
+            if (add > 0){ counts[n] = (counts[n] || 0) + add; total += add; }
+          });
+        });
+        const mzTotal = function(){ return Object.keys(counts).reduce(function(s, n){ return s + (isMaryokuCard(CARD[n]) ? counts[n] : 0); }, 0); };
+        const mzOf = function(col){ return Object.keys(counts).reduce(function(s, n){ return s + (isMaryokuCard(CARD[n]) && deckCardColor(n, colors).indexOf(col) >= 0 ? counts[n] : 0); }, 0); };
+        function weakestName(protectMz){
           let worst = null, worstScore = Infinity;
           Object.keys(counts).forEach(function(n){
-            if (counts[n] <= 0 || isCore(n)) return;
-            if (isMaryokuCard(CARD[n]) && mzCount() <= 12) return;
+            if (counts[n] <= 0) return;
+            if (protectMz && isMaryokuCard(CARD[n])) return;
             const sc = gmDeckCardScore(CARD[n]);
             if (sc < worstScore){ worstScore = sc; worst = n; }
           });
           return worst;
         }
-        function swapIn(name, want){
-          if (!CARD[name]) return;
-          while ((counts[name] || 0) < want){
-            const w = weakestRemovable();
-            if (!w || w === name) break;
-            counts[w]--; counts[name] = (counts[name] || 0) + 1;
+        while (total > 40){ const w = weakestName(mzTotal() > 12); if (!w) break; counts[w]--; total--; }
+        if (total < 40){
+          // 不足分は両色の手組みの残り（規定枚数まで）→おすすめ編成の順に補う
+          const fillers = [];
+          colors.forEach(function(col){ const def = GM_DECKS[col]; if (def) Object.keys(def.cards).forEach(function(n){ if (CARD[n] && fillers.indexOf(n) < 0) fillers.push(n); }); });
+          buildRecommended(colors).forEach(function(n){ if (fillers.indexOf(n) < 0) fillers.push(n); });
+          for (const n of fillers){
+            while (total < 40 && (counts[n] || 0) < 4 && (counts[n] || 0) < ((GM_DECKS[colors[0]] && GM_DECKS[colors[0]].cards[n]) || (GM_DECKS[colors[1]] && GM_DECKS[colors[1]].cards[n]) || 4)){ counts[n] = (counts[n] || 0) + 1; total++; }
+            if (total >= 40) break;
           }
+          for (const n of fillers){ while (total < 40 && (counts[n] || 0) < 4){ counts[n] = (counts[n] || 0) + 1; total++; } if (total >= 40) break; }
         }
-        // 1) 勝ち筋の核を規定枚数まで確実に入れる
-        Object.keys(core).forEach(function(n){ swapIn(n, Math.min(4, core[n])); });
-        // 2) マリョク基盤が13枚未満なら、最良の自色マリョクで底上げする
-        if (mzCount() < 13){
-          const mzs = poolFor(color).filter(function(c){ return isMaryokuCard(c); }).sort(function(a, b){ return gmDeckCardScore(b) - gmDeckCardScore(a); });
-          for (const mc of mzs){ if (mzCount() >= 13) break; swapIn(mc.name, Math.min(4, (counts[mc.name] || 0) + 1)); }
-        }
-        // 3) 弱いカードをプール内の強いカードへ最大4枚まで差し替える（差が小さいなら無理に替えない）
-        const poolSorted = poolFor(color).slice().sort(function(a, b){ return gmDeckCardScore(b) - gmDeckCardScore(a); });
-        for (let round = 0; round < 4; round++){
-          const w = weakestRemovable();
-          if (!w) break;
-          const wScore = gmDeckCardScore(CARD[w]);
-          const repl = poolSorted.find(function(c){ return c.name !== w && (counts[c.name] || 0) < 4 && !isCore(c.name) && gmDeckCardScore(c) > wScore + 700; });
-          if (!repl) break;
-          counts[w]--; counts[repl.name] = (counts[repl.name] || 0) + 1;
-        }
+        // 各色のマリョク源が5枚に届かない色は、その色の最良マリョクと差し替えて底上げする
+        colors.forEach(function(col){
+          let guard = 0;
+          while (mzOf(col) < 5 && guard++ < 8){
+            const cand = poolFor(col).filter(function(c){ return isMaryokuCard(c) && (counts[c.name] || 0) < 4; }).sort(function(a, b){ return gmDeckCardScore(b) - gmDeckCardScore(a); })[0];
+            const w = weakestName(true);
+            if (!cand || !w) break;
+            counts[w]--; counts[cand.name] = (counts[cand.name] || 0) + 1;
+          }
+        });
         const names = [];
         Object.keys(counts).forEach(function(n){ for (let i = 0; i < counts[n]; i++) names.push(n); });
-        return names.length === 40 ? names : base.slice(0, 40);
+        if (gmDeckOk(names, colors)) return names;
+        const fb2 = buildMasterDeck(colors[0]);
+        return fb2 && fb2.length === 40 ? fb2 : names.slice(0, 40);
+      }
+      /* ================= 名前付き敵デッキ（道場破り） =================
+         CPU戦の相手は「色」ではなく、実在の強い構築を基にした名前付きデッキから選ぶ。
+         出典は各デッキの src に明記（大会優勝デッキ／攻略ブログ・noteの構築記事／コンボ紹介）。
+         確認できない大会結果は付けていない。難易度（見習い/凡人/達人）はAIの強さとして
+         このデッキ群に対して効く（decideFirst で難易度によらず選んだデッキを使う）。 */
+      const CPU_DECKS = [
+        { id: "showdown", name: "ショーダウンコントロール", colors: ["紫"],
+          feature: "ショーダウンで相手の手札を枯らし、和宮でロック。岡田以蔵は墓地で育つ",
+          src: "出典：note 第5弾環境レポート（優勝デッキ分布で最多シェアの型）",
+          cards: GM_DECKS["紫"].cards },
+        { id: "izo", name: "以蔵ビート", colors: ["紫", "青"],
+          feature: "墓地を肥やして岡田以蔵を育て、ストームで押し切る",
+          src: "出典：実戦プレイヤーの紫青デッキ（42枚構築）を40枚に再構成",
+          cards: { "岡田以蔵": 4, "クララ・バートン": 2, "マリ・キュリー": 2, "李成桂": 2, "ニッコロ・マキャヴェッリ": 2, "衛青": 1, "チンギス・ハン": 1, "タマル王": 1, "スピリットアウェイ": 2, "ストーム": 2, "コーザリティ": 1, "リザレクション": 1, "浪士集う長屋": 4, "阿頼耶識": 1, "黄金時代": 1, "ブラックブレイド": 1, "ウォーターポット": 3, "パープルオーブ": 2, "ヒエロスガモス": 4, "ブルーオーブ": 1, "遁甲式水鏡": 2 } },
+        { id: "rikyu", name: "赤紫離宮", colors: ["赤", "紫"],
+          feature: "離宮と北条政子で盤面を止め、ロイヤリティと以蔵で詰める",
+          src: "出典：note の赤紫離宮 構築記事（ゼンロス／やた）",
+          cards: { "栄西": 4, "北条政子": 3, "岡田以蔵": 3, "徳川慶喜": 2, "森閑たる離宮": 3, "ショーダウン": 2, "ロイヤリティ": 3, "サンダーボルト": 2, "スピリットアウェイ": 2, "レッドオーブ": 4, "パープルオーブ": 3, "喜びの種": 3, "悲しみの種": 3, "ヒエロスガモス": 3 } },
+        { id: "redbeat", name: "赤単・除去ビート", colors: ["赤"],
+          feature: "除去で盤面を焼きながら、低コストの即応で殴り切る",
+          src: "出典：攻略記事の赤単除去ビートの型を再構成",
+          cards: GM_DECKS["赤"].cards },
+        { id: "arena", name: "青単闘技場", colors: ["青"],
+          feature: "円形闘技場を置いてから総攻撃。ストームで盤面を流す",
+          src: "出典：環境解説（TAM-VEM）で優勝実績のある青単闘技場",
+          cards: GM_DECKS["青"].cards },
+        { id: "chobo", name: "青黄徴募", colors: ["青", "黄"],
+          feature: "鑑真と徴募で横に広げ、円形闘技場で一気に殴る",
+          src: "出典：Wiki掲載・第1回/第2回イジンデンフェス優勝デッキ",
+          cards: { "鑑真": 4, "高杉晋作": 4, "メアリー1世": 4, "ジャン＝ジャック・ルソー": 3, "曹操": 4, "ピョートル大帝": 3, "円形闘技場": 4, "ストーム": 4, "怖れの種": 4, "ブルーオーブ": 2, "BYマーブルオーブ": 4 } },
+        { id: "shippitsu", name: "執筆ロック", colors: ["緑"],
+          feature: "ハイケイを並べて執筆で回し、大日本沿海輿地全図の特殊勝利も狙う",
+          src: "出典：note（すいーとポテト）の執筆×ハイケイ解説を単色に再構成",
+          cards: GM_DECKS["緑"].cards },
+        { id: "gyoki", name: "行基ターボ", colors: ["緑", "黄"],
+          feature: "行基でハイケイを高速展開し、毘盧遮那仏像と総攻撃で押し切る",
+          src: "出典：環境解説（TAM-VEM）の黄緑執筆（公認大会優勝）を行基軸に再構成",
+          cards: { "行基": 2, "ハリエット・ビーチャー・ストウ": 3, "卑弥呼": 2, "司馬遷": 2, "大伴家持": 2, "清少納言": 2, "紫式部": 1, "ジェーン・オースティン": 2, "巨大古墳": 3, "毘盧遮那仏像": 2, "魔除けの社": 1, "冨嶽三十六景": 1, "大日本沿海輿地全図": 1, "エイジング": 2, "ポプリ": 4, "グリーンオーブ": 2, "イエローオーブ": 2, "GYマーブルオーブ": 4, "怒りの種": 2 } },
+        { id: "uchu", name: "義政宇宙", colors: ["黄"],
+          feature: "大河→義政の連鎖で召喚権とドローを回し続けるコンボデッキ",
+          src: "出典：note（つるぺん）公認大会で複数回優勝した黄単色",
+          cards: GM_DECKS["黄"].cards },
+        { id: "ezobeat", name: "蝦夷共和国ビート", colors: ["紫"],
+          feature: "蝦夷共和国を軸に中型イジンを並べて殴る紫単ビート",
+          src: "出典：note 第5弾環境レポートで紹介された紫単型",
+          cards: { "岡田以蔵": 4, "長宗我部元親": 3, "徳川慶喜": 2, "マリ・キュリー": 2, "カール大帝": 1, "蝦夷共和国": 3, "浪士集う長屋": 3, "スピリットアウェイ": 3, "ショーダウン": 2, "テーブルターニング": 1, "パープルオーブ": 4, "悲しみの種": 4, "ブラックブレイド": 3, "ヒエロスガモス": 4, "太白のピラー": 1 } }
+      ];
+      function cpuDeckEntry(id){ for (let i = 0; i < CPU_DECKS.length; i++) if (CPU_DECKS[i].id === id) return CPU_DECKS[i]; return null; }
+      function buildNamedDeck(id){
+        const e = cpuDeckEntry(id); if (!e) return null;
+        const names = gmExpandDeck(e);
+        if (names.length !== 40) return null;
+        const cnt = {}; let mz = 0;
+        const src = {}; e.colors.forEach(function(c){ src[c] = 0; });
+        const hCol = hierosColorForDeck(e.colors);
+        names.forEach(function(n){
+          cnt[n] = (cnt[n] || 0) + 1; if (cnt[n] > 4) return;
+          const c = CARD[n]; if (!c) return;
+          if (isMaryokuCard(c)){
+            mz++;
+            const fc = n === "ヒエロスガモス" ? hCol : (c.color || "");
+            e.colors.forEach(function(col){ if (fc.indexOf(col) >= 0) src[col]++; });
+          }
+        });
+        if (mz < 10) return null;
+        for (let i = 0; i < names.length; i++) if (!CARD[names[i]] || cnt[names[i]] > 4) return null;
+        for (let i = 0; i < e.colors.length; i++) if (src[e.colors[i]] < 4) return null;
+        return names;
+      }
+      /* 制覇記録（localStorage）：倒した敵デッキごとに勝数を数える。強制ロックはなし */
+      const DOJO_KEY = "ijinden_dojo_v1";
+      function dojoWinMap(){ try { const v = JSON.parse(localStorage.getItem(DOJO_KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch(e){ return {}; } }
+      function recordDojoWin(id){ const w = dojoWinMap(); w[id] = (w[id] || 0) + 1; try { localStorage.setItem(DOJO_KEY, JSON.stringify(w)); } catch(e){} }
+      function renderDojoList(){
+        const box = $("dojo-list"); if (!box) return;
+        const wins = dojoWinMap();
+        box.innerHTML = "";
+        const mk = function(id, name, colors, feature, src){
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "dojo-card" + (S.cpuDeckId === id ? " sel" : "");
+          const dots = id === "omakase"
+            ? '<span class="dojo-dot rainbow"></span>'
+            : colors.map(function(c){ return '<span class="dojo-dot" style="background:' + colorHex(c) + '"></span>'; }).join("");
+          const w = wins[id] || 0;
+          b.innerHTML = '<span class="dojo-main"><span class="dojo-name">' + dots + name + '</span>' +
+            '<span class="dojo-feat">' + feature + '</span>' +
+            (src ? '<span class="dojo-src">' + src + '</span>' : '') + '</span>' +
+            (w ? '<span class="dojo-badge">制覇<br><small>' + w + '勝</small></span>' : '');
+          b.addEventListener("click", function(){
+            S.cpuDeckId = id;
+            const e = cpuDeckEntry(id);
+            if (e){ S.cpuColor = e.colors[0]; S.deckColorsOf.C = e.colors.slice(); }
+            box.querySelectorAll(".dojo-card").forEach(function(x){ x.classList.remove("sel"); });
+            b.classList.add("sel");
+            $("btn-to-build").disabled = false;
+          });
+          box.appendChild(b);
+        };
+        mk("omakase", "おまかせ", [], "相手はランダム。手早く始めたいときに", "");
+        CPU_DECKS.forEach(function(d){ mk(d.id, d.name, d.colors, d.feature, d.src); });
       }
       const ORB_FILE = {"赤":"red","青":"blue","緑":"green","黄":"yellow","紫":"purple"};
       function buildColorGrid(gridId, onPick){
@@ -8283,7 +8464,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           $("btn-to-cpu").textContent = "次へ：プレイヤー1のデッキを作る";
         } else {
           $("color1-title").textContent = "どのデッキでダイブする？";
-          $("btn-to-cpu").textContent = "次へ：CPUの色を選ぶ";
+          $("btn-to-cpu").textContent = "次へ：対戦相手を選ぶ";
           renderSavedPick();
         }
       }
@@ -8292,10 +8473,18 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           $("color2-title").textContent = "② プレイヤー2のデッキの色は？";
           $("color2-sub").innerHTML = "プレイヤー1のデッキ：<b>" + S.playerColor + "デッキ</b>";
           $("btn-to-build").textContent = "次へ：プレイヤー2のデッキを作る";
+          $("grid-cpu").style.display = "";
+          $("dojo-list").style.display = "none";
         } else {
-          $("color2-title").textContent = "② CPUのデッキの色は？";
-          $("color2-sub").innerHTML = "あなたのデッキ：<b id=\"cpu-screen-mycolor\"></b>";
-          $("cpu-screen-mycolor").textContent = S.playerColor + "デッキ";
+          // CPU戦：色ではなく「名前付きデッキ（道場破り）」から相手を選ぶ。順番の強制ロックはなし
+          $("color2-title").textContent = "② 対戦相手を選ぼう（道場破り）";
+          const wins = dojoWinMap();
+          const cleared = CPU_DECKS.filter(function(d){ return (wins[d.id] || 0) > 0; }).length;
+          $("color2-sub").innerHTML = "あなたのデッキ：<b>" + S.playerColor + "デッキ</b>　／　制覇 <b>" + cleared + " / " + CPU_DECKS.length + "</b> 人";
+          $("grid-cpu").style.display = "none";
+          $("dojo-list").style.display = "";
+          renderDojoList();
+          $("btn-to-build").disabled = !S.cpuDeckId;
           // 保存デッキ時も通常時もラベルは統一（保存デッキの場合は構築を飛ばして先行・後攻モーダルへ直行する）
           $("btn-to-build").textContent = "次へ：先行・後攻を選ぶ";
         }
@@ -9184,7 +9373,19 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         //   凡人(normal)＝旧達人：大会優勝レシピ基盤 buildMasterDeck
         //   達人(master)＝新達人：核カード増量＋弱いカード差し替えの強化版 buildGrandmasterDeck
         //   見習い(novice)＝差し替えなし（通常のおすすめ編成のまま）
-        if (S.gameMode === "cpu" && S.cpuLevel === "master"){
+        if (S.gameMode === "cpu" && S.cpuDeckId){
+          // 名前付きデッキ（道場破り）を選んだ場合は、難易度によらずそのデッキを使う。
+          // 難易度はAIの強さとして効く。おまかせはここで1つに決める（制覇記録・表示用に保持）
+          let did = S.cpuDeckId;
+          if (did === "omakase"){
+            const e = CPU_DECKS[Math.floor(Math.random() * CPU_DECKS.length)];
+            did = e.id;
+            S.cpuColor = e.colors[0]; S.deckColorsOf.C = e.colors.slice();
+          }
+          S.cpuDeckResolved = did;
+          const nd = buildNamedDeck(did);
+          if (nd) d.C = nd;
+        } else if (S.gameMode === "cpu" && S.cpuLevel === "master"){
           const gd = buildGrandmasterDeck(S.cpuColor);
           if (gd) d.C = gd;
         } else if (S.gameMode === "cpu" && S.cpuLevel === "normal"){
@@ -9368,7 +9569,10 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         // uids were assigned before reset; reassign cleanly is unnecessary (uniqueness kept since mkInst continues) — but newSide ran with old seq; fine.
         if (S.gameMode === "online") log("対戦開始！ あなたは"+S.playerColor+"デッキ、相手は"+S.cpuColor+"デッキ。", "sys");
         else if (S.gameMode === "2p") log("対戦開始！ プレイヤー1は"+S.playerColor+"デッキ、プレイヤー2は"+S.cpuColor+"デッキ。", "sys");
-        else log("対戦開始！ あなたは"+S.playerColor+"デッキ、CPUは"+S.cpuColor+"デッキ。", "sys");
+        else {
+          const de2 = S.cpuDeckResolved ? cpuDeckEntry(S.cpuDeckResolved) : null;
+          log("対戦開始！ あなたは"+S.playerColor+"デッキ、CPUは" + (de2 ? "「"+de2.name+"」（"+S.cpuColor+"）" : S.cpuColor+"デッキ") + "。", "sys");
+        }
         if (S.gameMode === "cpu") log("CPUの強さは「" + (S.cpuLevel === "master" ? "達人" : (S.cpuLevel === "novice" ? "見習い" : "凡人")) + "」だ。", "sys");
         const mats = applyMats(playerDeckNames, cpuDeckNames);
         log("プレイマット："+whoName("P")+"の陣地は"+mats[0]+"色、"+whoName("C")+"の陣地は"+mats[1]+"色のマット。", "sys");
@@ -12329,89 +12533,21 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
             renderBattle();
           }
         }
-        // 3) summon strongest usable ijin（召喚権の回数まで）
-        while (true){
-          let cand = null, candFree = false;
-          const usable = [];
-          C.hand.forEach(function(h){
-            const c = CARD[h.name];
-            if (c.type !== "I") return;
-            if (!canUseCard(C, c).ok) return;
-            const fr = freeSummonFor("C", c);
-            if (C.summonRights <= 0 && !fr) return;
-            usable.push({ h: h, fr: fr });
-          });
-          if (!usable.length) break;
-          if (S.cpuLevel === "novice" && Math.random() < 0.3){
-            const u = usable[Math.floor(Math.random() * usable.length)];
-            cand = u.h; candFree = u.fr; // 見習い：たまに最強でないイジンを出す
-          } else if (cpuIsMasterPlus()){
-            // 凡人（旧達人）／達人：パワーの大きさだけでなく、出した瞬間に相手の場を崩せるか（召喚時除去）と、
-            // そのまま攻撃に回れるか（即応）も評価して出す順番を決める（強い人の「除去って殴る」順序）
-            let bestScore = -Infinity;
-            const foeEngine = G.P.field.some(function(f){ return ["鑑真", "ハリエット・ビーチャー・ストウ", "行基", "ピョートル大帝"].indexOf(f.name) >= 0; });
-            usable.forEach(function(u){
-              let sc = effPower("C", u.h);
-              const cc = CARD[u.h.name];
-              if (G.P.field.length && cc.text && cc.text.indexOf("戦場に置かれたとき") >= 0 && cc.text.indexOf("破壊") >= 0) sc += foeEngine ? 2200 : 1200; // 北条政子・源頼朝などの召喚時除去。相手のエンジン（鑑真・ストウ等）は最優先で潰す（ハセ）
-              if (hasKwEff("C", u.h, "即応")) sc += 600; // 出したターンから圧をかけられる
-              if (["鑑真", "ハリエット・ビーチャー・ストウ", "行基", "ピョートル大帝"].indexOf(u.h.name) >= 0) sc += 800; // 自分のエンジン系は早出しが価値になる
-              if (cpuIsGrandmaster()){
-                // 新達人の追加評価：キーワードの圧・受け性能と、コスト効率、詰め局面の即応を上乗せする
-                if (pressureOf("C", u.h) >= 2) sc += 700; // プレッシャー持ちはガーディアンを複数枚削れる
-                if (hasKwEff("C", u.h, "ドレイン")) sc += 400;
-                if (hasKwEff("C", u.h, "勝鬨")) sc += 400;
-                if (hasKwEff("C", u.h, "ウォッチャー")) sc += 300; // 攻めても受けに残れる
-                if (cc.level > 0) sc += Math.min(500, (cc.power || 0) / cc.level * 0.15); // 軽くて強い札を優先
-                if (G.P.guardians.length <= 1 && hasKwEff("C", u.h, "即応")) sc += 800; // 相手の守りが薄いターンは即応で詰めにいく
-                if (u.h.name === "岡田以蔵") sc += 250 * G.P.grave.filter(function(g){ return CARD[g.name] && CARD[g.name].type === "I"; }).length; // 以蔵は相手の墓地が育つほど価値が上がる（effPowerにも含まれるが順番決めでさらに重み付け）
-              }
-              if (sc > bestScore){ bestScore = sc; cand = u.h; candFree = u.fr; }
-            });
-          } else {
-            usable.forEach(function(u){ if (!cand || effPower("C", u.h) > effPower("C", cand)){ cand = u.h; candFree = u.fr; } });
-          }
-          if (!cand) break;
-          // 達人（ブログ研究：やた）：除去イジンは有限リソースなので「役割を果たせる時に出す」。
-          // 対象がおらず、出せるのがその除去イジンだけで、盤面でも負けていないなら召喚権ごと温存する。
-          // 逆に盤面で負けているときは毎ターン召喚を途切れさせない方を優先し、温存しない（藤山の検証）
-          if (cpuIsMasterPlus() && !candFree){
-            const ccH = CARD[cand.name];
-            const isRemoval = !!(ccH.text && ccH.text.indexOf("戦場に置かれたとき") >= 0 && ccH.text.indexOf("破壊") >= 0);
-            const hasOther = usable.some(function(u){ return u.h.uid !== cand.uid; });
-            if (isRemoval && !G.P.field.length && !hasOther && C.field.length >= G.P.field.length && effPower("C", cand) < 3000) break;
-          }
-          C.hand = C.hand.filter(function(h){ return h.uid !== cand.uid; });
-          const ni = { uid: cand.uid, name: cand.name, sleeping: false, summonedTurn: G.round };
-          C.field.push(ni);
-          if (!candFree) C.summonRights--;
-          log("CPUは「"+cand.name+"」（パワー"+effPower("C", ni)+"）を召喚した。");
-          setTicker("CPUが「" + cand.name + "」を戦場に出した");
-          // 「即応」コールアウトは召喚時には出さない（即応で攻撃宣言したときにだけ出す）
-          showCallout("summon", "『" + cand.name + "』");
-          await flyGhost(sidePoint("C"), zonePoint("C", "ijin"), cardImg(cand.name), 820);
-          setCpuHl([ni.uid]);
-          renderBattle(); await wait(2500);
-          await fireOnSummon("C", ni);
-          await notifyPlaced("C", ni, { viaSummon: true });
-          await maybeEquip("C", ni);
-          renderBattle();
-        }
-        // 3.5) mahou（FX2に効果のあるマホウだけ、簡易判断で使う）
-        for (const h of C.hand.slice()){
-          if (G.over) break;
+        // マホウ1枚の使用処理（3.5の本パスと、新達人の召喚前パスで共用する）
+        const cpuMahouOne = async function(h){
+          if (G.over) return;
           const c = CARD[h.name];
-          if (!isMahouCard(c) || mahouBlocked("C") || C.noMahouSeq === G.turnSeq || socratesBlocked("C")) continue;
-          if (S.cpuLevel === "novice" && Math.random() < 0.25) continue; // 見習い：マホウを使い忘れることがある
+          if (!isMahouCard(c) || mahouBlocked("C") || C.noMahouSeq === G.turnSeq || socratesBlocked("C")) return;
+          if (S.cpuLevel === "novice" && Math.random() < 0.25) return; // 見習い：マホウを使い忘れることがある
           const f2m = FX2[h.name] || FX3[h.name] || FX4[h.name] || FX5[h.name] || FX6[h.name];
-          if (!f2m || !f2m.mahou) continue;
-          if (!canUseCard(C, c).ok || mahouPayableCount("C") < mahouCostOf("C", c)) continue; // ルター：裏向きはコストにできない
-          if (f2m.cpuUse && !f2m.cpuUse("C", h) && !(S.cpuLevel === "novice" && Math.random() < 0.4)) continue; // 見習い：たまに無駄なタイミングで使う
+          if (!f2m || !f2m.mahou) return;
+          if (!canUseCard(C, c).ok || mahouPayableCount("C") < mahouCostOf("C", c)) return; // ルター：裏向きはコストにできない
+          if (f2m.cpuUse && !f2m.cpuUse("C", h) && !(S.cpuLevel === "novice" && Math.random() < 0.4)) return; // 見習い：たまに無駄なタイミングで使う
           if (cpuIsMasterPlus() && (CARD[h.name].text || "").indexOf("ドロー") >= 0){
             // 達人（ブログ研究：ゼンロス）：コスト付きドローは吟味してから撃つ。
             // 手札が溢れているときは撃たず、コストで魔力レベルが落ちて手札のキーイジン
             // （レベル5以上）が出せなくなる撃ち方もしない（「あえて使わない」判断）
-            if (C.hand.length >= 7) continue;
+            if (C.hand.length >= 7) return;
             const costD = mahouCostOf("C", c);
             if (costD > 0){
               const keyNeed = Math.max.apply(null, C.hand.filter(function(x){ return x.uid !== h.uid && CARD[x.name].type === "I" && CARD[x.name].level >= 5; }).map(function(x){ return CARD[x.name].level; }).concat([0]));
@@ -12419,7 +12555,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
                 const paySorted = C.maryoku.slice().sort(function(a, b){ if (a.faceUp !== b.faceUp) return a.faceUp ? 1 : -1; return CARD[a.name].level - CARD[b.name].level; });
                 let drop = 0;
                 paySorted.slice(0, costD).forEach(function(m){ drop += m.faceUp ? CARD[m.name].level : 1; });
-                if (manaInfo(C).levelSum - drop < keyNeed) continue;
+                if (manaInfo(C).levelSum - drop < keyNeed) return;
               }
             }
           }
@@ -12430,8 +12566,24 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
             const foeMaxPow = G.P.field.reduce(function(s, f){ return Math.max(s, effPower("P", f)); }, 0);
             const foeEngineG = G.P.field.some(function(f){ return ["鑑真", "ハリエット・ビーチャー・ストウ", "行基", "ピョートル大帝"].indexOf(f.name) >= 0; });
             const isRemovalG = txG.indexOf("相手") >= 0 && (txG.indexOf("破壊") >= 0 || txG.indexOf("裏返し") >= 0 || txG.indexOf("手札に戻") >= 0 || txG.indexOf("魔力ゾーンに置") >= 0);
-            if (isRemovalG && G.P.field.length && foeMaxPow < 3000 && !foeEngineG && !G.P.haikei.length) continue; // 小物しかいない盤面に除去を切らない
-            if (txG.indexOf("ドロー") >= 0 && C.hand.length >= 6) continue; // ドローは手札5枚以下でだけ（凡人の基準7枚より厳しく温存）
+            if (isRemovalG && G.P.field.length && foeMaxPow < 3000 && !foeEngineG && !G.P.haikei.length) return; // 小物しかいない盤面に除去を切らない
+            if (txG.indexOf("ドロー") >= 0 && C.hand.length >= 6) return; // ドローは手札5枚以下でだけ（凡人の基準7枚より厳しく温存）
+            // ショーダウンの追加ゲート（公開情報だけから読む）：相手の手札は見えないので、
+            // 公開ゾーン（墓地・戦場・ハイケイ・表マリョク）に出た相手カードの平均レベルから
+            // 相手の手札合計を推定し、推定ではっきり勝てる時だけ撃つ。自分の手札に
+            // 和宮／カール大帝（ロックと詰めの核）がいる時は、負けた時の損失が大きいので
+            // さらに大きなマージンを要求する（既存の cpuUse 判定はそのまま併用する）
+            if (h.name === "ショーダウン"){
+              const seenLv = [];
+              G.P.grave.concat(G.P.field, G.P.haikei).forEach(function(x){ if (CARD[x.name]) seenLv.push(CARD[x.name].level || 0); });
+              G.P.maryoku.forEach(function(m){ if (m.faceUp && CARD[m.name]) seenLv.push(CARD[m.name].level || 0); });
+              const foeAvg = seenLv.length ? seenLv.reduce(function(a, b){ return a + b; }, 0) / seenLv.length : 3;
+              const estFoeSum = foeAvg * G.P.hand.length;
+              const ownSum = C.hand.reduce(function(a, x){ return a + (CARD[x.name].level || 0); }, 0);
+              const hasKey = C.hand.some(function(x){ return x.name === "和宮" || x.name === "カール大帝"; });
+              const margin = hasKey ? 6 : 3;
+              if (!(G.P.hand.length <= 2 || ownSum >= estFoeSum + margin)) return;
+            }
             // コストで魔力レベルが落ちて、手札のキーイジン（Lv5以上）が出せなくなる撃ち方は、
             // 相手のエース（パワー4000以上）を処理できる場合に限る（ドロー以外にも適用を広げる）
             const costG = mahouCostOf("C", c);
@@ -12441,7 +12593,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
                 const paySortedG = C.maryoku.slice().sort(function(a, b){ if (a.faceUp !== b.faceUp) return a.faceUp ? 1 : -1; return CARD[a.name].level - CARD[b.name].level; });
                 let dropG = 0;
                 paySortedG.slice(0, costG).forEach(function(m){ dropG += m.faceUp ? CARD[m.name].level : 1; });
-                if (manaInfo(C).levelSum - dropG < keyNeedG) continue;
+                if (manaInfo(C).levelSum - dropG < keyNeedG) return;
               }
             }
           }
@@ -12479,6 +12631,137 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           noteSpellHaiUse("C");
           C.grave.push(["パイロオーラ", "ジオオーラ", "エアロオーラ", "ハイドロオーラ", "クロロオーラ"].indexOf(h.name) >= 0 ? { uid: h.uid, name: h.name, meisou: true } : { uid: h.uid, name: h.name });
           renderBattle(); await wait(1200);
+        };
+        // 2.5) 新達人の召喚前パス（コンボ手順）：召喚の判断の前に「情報を増やす・土台を肥やす」
+        //   マホウだけを先に使う。順番は 墓地肥やし（スピリットアウェイ：相手の墓地を肥やして
+        //   岡田以蔵を育て、配置権も増やす）→ ドロー／加速（引いた札を見てから召喚を選ぶ）→
+        //   回収（コーザリティ：墓地のイジンを手札に戻し、このターンの召喚に間に合わせる）。
+        //   除去・妨害マホウはここでは撃たず、召喚後の本パス（3.5）で盤面を見てから使う。
+        if (cpuIsGrandmaster()){
+          const gmEarlyKind = function(h){
+            if (h.name === "スピリットアウェイ") return 0; // 肥やし
+            if (h.name === "コーザリティ") return 2; // 回収
+            const c = CARD[h.name];
+            if (!isMahouCard(c)) return -1;
+            const tx = c.text || "";
+            if (tx.indexOf("相手の戦場") >= 0) return -1; // 除去・妨害は本パスへ
+            if (tx.indexOf("ドロー") >= 0 || tx.indexOf("配置権+1") >= 0 || tx.indexOf("召喚権+1") >= 0) return 1; // ドロー／加速
+            return -1;
+          };
+          const earlyList = C.hand.slice().map(function(h){ return { h: h, k: gmEarlyKind(h) }; }).filter(function(x){ return x.k >= 0; }).sort(function(a, b){ return a.k - b.k; });
+          for (const e of earlyList){
+            if (G.over) break;
+            if (C.hand.some(function(x){ return x.uid === e.h.uid; })) await cpuMahouOne(e.h);
+          }
+          renderBattle();
+        }
+        // 3) summon strongest usable ijin（召喚権の回数まで）
+        while (true){
+          let cand = null, candFree = false;
+          const usable = [];
+          C.hand.forEach(function(h){
+            const c = CARD[h.name];
+            if (c.type !== "I") return;
+            if (!canUseCard(C, c).ok) return;
+            const fr = freeSummonFor("C", c);
+            if (C.summonRights <= 0 && !fr) return;
+            usable.push({ h: h, fr: fr });
+          });
+          if (!usable.length) break;
+          if (S.cpuLevel === "novice" && Math.random() < 0.3){
+            const u = usable[Math.floor(Math.random() * usable.length)];
+            cand = u.h; candFree = u.fr; // 見習い：たまに最強でないイジンを出す
+          } else if (cpuIsMasterPlus()){
+            // 凡人（旧達人）／達人：パワーの大きさだけでなく、出した瞬間に相手の場を崩せるか（召喚時除去）と、
+            // そのまま攻撃に回れるか（即応）も評価して出す順番を決める（強い人の「除去って殴る」順序）
+            let bestScore = -Infinity;
+            const foeEngine = G.P.field.some(function(f){ return ["鑑真", "ハリエット・ビーチャー・ストウ", "行基", "ピョートル大帝"].indexOf(f.name) >= 0; });
+            usable.forEach(function(u){
+              let sc = effPower("C", u.h);
+              const cc = CARD[u.h.name];
+              if (G.P.field.length && cc.text && cc.text.indexOf("戦場に置かれたとき") >= 0 && cc.text.indexOf("破壊") >= 0) sc += foeEngine ? 2200 : 1200; // 北条政子・源頼朝などの召喚時除去。相手のエンジン（鑑真・ストウ等）は最優先で潰す（ハセ）
+              if (hasKwEff("C", u.h, "即応")) sc += 600; // 出したターンから圧をかけられる
+              if (["鑑真", "ハリエット・ビーチャー・ストウ", "行基", "ピョートル大帝"].indexOf(u.h.name) >= 0) sc += 800; // 自分のエンジン系は早出しが価値になる
+              if (cpuIsGrandmaster()){
+                // 新達人の追加評価：キーワードの圧・受け性能と、コスト効率、詰め局面の即応を上乗せする
+                if (pressureOf("C", u.h) >= 2) sc += 700; // プレッシャー持ちはガーディアンを複数枚削れる
+                if (hasKwEff("C", u.h, "ドレイン")) sc += 400;
+                if (hasKwEff("C", u.h, "勝鬨")) sc += 400;
+                if (hasKwEff("C", u.h, "ウォッチャー")) sc += 300; // 攻めても受けに残れる
+                if (cc.level > 0) sc += Math.min(500, (cc.power || 0) / cc.level * 0.15); // 軽くて強い札を優先
+                if (G.P.guardians.length <= 1 && hasKwEff("C", u.h, "即応")) sc += 800; // 相手の守りが薄いターンは即応で詰めにいく
+                if (u.h.name === "岡田以蔵") sc += 250 * G.P.grave.filter(function(g){ return CARD[g.name] && CARD[g.name].type === "I"; }).length; // 以蔵は相手の墓地が育つほど価値が上がる（effPowerにも含まれるが順番決めでさらに重み付け）
+                // コンボ手順（土台→フィニッシャー）：ハイケイは召喚より前に置き終えているので、
+                // ハイケイの数で育つイジン（運慶・行基はドロー量、紫式部は執筆の的の多さ）を
+                // 土台ができているターンほど優先する
+                if (u.h.name === "運慶" || u.h.name === "行基") sc += 350 * C.haikei.length;
+                if (u.h.name === "紫式部") sc += 250 * C.haikei.length;
+                // 清少納言：自分のマリョクと同じ色の大物を裏返せる盤面では最優先級の除去になる
+                if (u.h.name === "清少納言"){
+                  const myCols = manaInfo(C).faceColors.join("");
+                  if (G.P.field.some(function(f){ return effPower("P", f) >= 3000 && (CARD[f.name].color || "").split("").some(function(ch){ return myCols.indexOf(ch) >= 0; }); })) sc += 1200;
+                }
+                // チンギス・ハン：裏マリョクを全部ガーディアン化するので、裏が多いほど価値が上がる（闘技場の打点にもなる）
+                if (u.h.name === "チンギス・ハン"){
+                  let downN = 0;
+                  ["P", "C"].forEach(function(k2){ G[k2].maryoku.forEach(function(m){ if (!m.faceUp) downN++; }); });
+                  sc += 200 * downN;
+                }
+                // 義政宇宙：英傑集う大河が場にある時だけ義政の連鎖が始まる。大河なしでは温存寄りにする
+                if (u.h.name === "足利義政") sc += C.haikei.some(function(h){ return h.name === "英傑集う大河" && !h.faceDown; }) ? 1500 : -600;
+            // 青黄徴募：曹操は自分の青イジンが殴るほど価値が上がる（徴募でガーディアンを補充する軸）
+            if (u.h.name === "曹操" && C.field.some(function(x){ return (CARD[x.name].color || "").indexOf("青") >= 0; })) sc += 500;
+                // 姜維はフィニッシャー：黄イジンが3体以上並んでから出す（全員への即応＋パワー+3000を最大化する）
+                if (u.h.name === "姜維"){
+                  const yelN = C.field.filter(function(f){ return (sideCardColor(C, f.name) || "").indexOf("黄") >= 0; }).length;
+                  if (yelN < 3) sc -= 2000;
+                }
+                // 和宮：相手の手札が多い局面ほどロックの価値が上がる
+                if (u.h.name === "和宮") sc += 120 * G.P.hand.length;
+              }
+              if (sc > bestScore){ bestScore = sc; cand = u.h; candFree = u.fr; }
+            });
+          } else {
+            usable.forEach(function(u){ if (!cand || effPower("C", u.h) > effPower("C", cand)){ cand = u.h; candFree = u.fr; } });
+          }
+          if (!cand) break;
+          // 達人（ブログ研究：やた）：除去イジンは有限リソースなので「役割を果たせる時に出す」。
+          // 対象がおらず、出せるのがその除去イジンだけで、盤面でも負けていないなら召喚権ごと温存する。
+          // 逆に盤面で負けているときは毎ターン召喚を途切れさせない方を優先し、温存しない（藤山の検証）
+          if (cpuIsMasterPlus() && !candFree){
+            const ccH = CARD[cand.name];
+            const isRemoval = !!(ccH.text && ccH.text.indexOf("戦場に置かれたとき") >= 0 && ccH.text.indexOf("破壊") >= 0);
+            const hasOther = usable.some(function(u){ return u.h.uid !== cand.uid; });
+            if (isRemoval && !G.P.field.length && !hasOther && C.field.length >= G.P.field.length && effPower("C", cand) < 3000) break;
+          }
+          // 新達人の過剰展開の抑制（見えている情報からの読み）：盤面で2体以上リードし、
+          // 相手の手札が多く、公開情報から全体除去／バウンス級の切り札がまだ残り得て
+          // 相手の魔力も届いている局面では、パワー3000未満の小物を手札に残す。
+          // 切り札を撃たれても失うものを減らし、撃たれた後の再展開の種を残すため。
+          // 大物やエンジンの召喚は止めない（リードを広げる手まで止めると攻めが止まる）
+          if (cpuIsGrandmaster() && !candFree && C.field.length >= G.P.field.length + 2 && G.P.hand.length >= 3 && effPower("C", cand) < 3000){
+            if (gmThreatInfo().sweeperRisk) break;
+          }
+          C.hand = C.hand.filter(function(h){ return h.uid !== cand.uid; });
+          const ni = { uid: cand.uid, name: cand.name, sleeping: false, summonedTurn: G.round };
+          C.field.push(ni);
+          if (!candFree) C.summonRights--;
+          log("CPUは「"+cand.name+"」（パワー"+effPower("C", ni)+"）を召喚した。");
+          setTicker("CPUが「" + cand.name + "」を戦場に出した");
+          // 「即応」コールアウトは召喚時には出さない（即応で攻撃宣言したときにだけ出す）
+          showCallout("summon", "『" + cand.name + "』");
+          await flyGhost(sidePoint("C"), zonePoint("C", "ijin"), cardImg(cand.name), 820);
+          setCpuHl([ni.uid]);
+          renderBattle(); await wait(2500);
+          await fireOnSummon("C", ni);
+          await notifyPlaced("C", ni, { viaSummon: true });
+          await maybeEquip("C", ni);
+          renderBattle();
+        }
+        // 3.5) mahou 本パス（召喚の後に残りのマホウを使う。処理本体は cpuMahouOne）
+        for (const h of C.hand.slice()){
+          if (G.over) break;
+          await cpuMahouOne(h);
         }
         await checkMilledLegacies();
         // 4) battle
@@ -13109,14 +13392,56 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
       }
 
       /* ================= 新・達人（grandmaster）の読み =================
-         凡人（旧達人）との差は3点：
-         ①リーサル判定が精密：ブロッカーの割り当てを「組み合わせのマッチング」で解き、
+         凡人（旧達人）との差：
+         ①デッキが手組み（GM_DECKS）：色ごとの核シナジーで組んだ40枚をそのまま使う
+         ②コンボ手順（cpuTurn 内）：召喚前に「肥やし→ドロー／加速→回収」のマホウを先に使い、
+           ハイケイの土台の上に運慶・行基などのフィニッシャーを優先して出す
+         ③リーサル判定が精密：ブロッカーの割り当てを「組み合わせのマッチング」で解き、
            貪欲な割り当てでは止められる攻撃を「止められない」と誤判定しない
-         ②攻撃選択が2手先：攻撃後の盤面で「相手の次のターンの攻撃を何体で受けられるか」
-           まで計算し、受けきれなくなる攻撃には大きなペナルティを課す
-         ③防御が全アタッカー横断の組み合わせ探索：1体ずつ貪欲に受けるのではなく、
+         ④攻撃選択が2手先＋切り札警戒：攻撃後の盤面で「相手の次のターンの攻撃を何体で
+           受けられるか」に加え、公開情報から推定した相手の切り札（リザレクション、
+           円形闘技場、全体除去）が返しにどう効くかまで計算して攻撃セットを選ぶ。
+           盤面リード時の過剰展開も、切り札が残り得る局面では召喚側で抑える
+         ⑤防御が全アタッカー横断の組み合わせ探索：1体ずつ貪欲に受けるのではなく、
            全体の損失（自軍の損失−倒せたアタッカーの価値）が最小になる割り当てを選ぶ。
-           相打ち計算も精密化し、エンジン系イジンをブロッカーで失う追加コストまで見る */
+           相打ち計算も精密化し、エンジン系イジンをブロッカーで失う追加コストまで見る
+         探索量は攻撃側で最大2^6通り・防御側で候補を絞ったDFSに抑え、1手の思考が
+         スマホでも数秒以内に収まる範囲に制限している */
+      // 見えている情報の集計（新達人専用）：相手の手札・山札の中身は一切見ない。
+      // 数えるのは公開ゾーン（両者の墓地・戦場・ハイケイ・表向きマリョク）に出たカードと、
+      // 相手の手札枚数・魔力レベル（裏は1として数える公開値）だけ。
+      // 「まだ公開されていない切り札が相手の手札に残り得るか」を色と残り枚数から推定する。
+      function gmThreatInfo(){
+        const G = S.G, P = G.P;
+        const seen = {};
+        ["P", "C"].forEach(function(k){
+          G[k].grave.concat(G[k].field, G[k].haikei).forEach(function(x){ seen[x.name] = (seen[x.name] || 0) + 1; });
+          G[k].maryoku.forEach(function(m){ if (m.faceUp) seen[m.name] = (seen[m.name] || 0) + 1; });
+        });
+        const foeColors = {};
+        P.field.concat(P.haikei).forEach(function(x){ (CARD[x.name].color || "").split("").forEach(function(ch){ if (COLORS.indexOf(ch) >= 0) foeColors[ch] = true; }); });
+        P.maryoku.forEach(function(m){ if (m.faceUp) (sideCardColor(P, m.name) || "").split("").forEach(function(ch){ if (COLORS.indexOf(ch) >= 0) foeColors[ch] = true; }); });
+        P.grave.forEach(function(x){ (CARD[x.name].color || "").split("").forEach(function(ch){ if (COLORS.indexOf(ch) >= 0) foeColors[ch] = true; }); });
+        const TRUMPS = ["ストーム", "テンペスト", "ハリケーン", "エイジング", "サンダーボルト", "カタストロフィ", "リザレクション", "ショーダウン", "タイムディレイション", "円形闘技場"];
+        const unseen = {};
+        TRUMPS.forEach(function(n){
+          const c = CARD[n]; if (!c) { unseen[n] = 0; return; }
+          const colHit = (c.color || "").split("").some(function(ch){ return foeColors[ch]; });
+          unseen[n] = colHit ? Math.max(0, 4 - (seen[n] || 0)) : 0;
+        });
+        const foeMana = manaInfo(P).levelSum;
+        const graveTop = P.grave.reduce(function(s, g){ const c = CARD[g.name]; return c && c.type === "I" ? Math.max(s, c.power || 0) : s; }, 0);
+        return {
+          unseen: unseen,
+          foeMana: foeMana,
+          foeHand: P.hand.length,
+          foeGraveTopPow: graveTop,
+          // 全体除去・バウンス級の切り札がまだ残り得て、相手がそれを撃てる魔力に達しているか
+          sweeperRisk: (unseen["サンダーボルト"] > 0 && foeMana >= 6) || (unseen["カタストロフィ"] > 0 && foeMana >= 5) || (unseen["エイジング"] > 0 && foeMana >= 2) || (unseen["テンペスト"] > 0 && foeMana >= 4),
+          // リザレクション圏：相手の墓地に蘇生して困る大物がいて、魔力も足りている
+          resurrectRisk: unseen["リザレクション"] > 0 && foeMana >= 5 && graveTop >= 5000
+        };
+      }
       function gmRikyuActive(){
         const G = S.G; if (!G) return false;
         return ["P", "C"].some(function(k){ return G[k].haikei.some(function(h){ return h.name === "森閑たる離宮" && !h.faceDown; }); });
@@ -13217,8 +13542,20 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
             else if (canBlockIjin("C", f)) poolN++;
           });
           poolN += C.maryoku.filter(function(m){ return standEligible("C", m); }).length;
-          const threat = Math.max(0, P.field.length - r.ijinDead) + 1;
-          return Math.max(0, threat - poolN) * 4000;
+          let threat = Math.max(0, P.field.length - r.ijinDead) + 1;
+          // 見えている情報からの上乗せ（公開ゾーンと相手の魔力・手札枚数だけから推定）：
+          // ・相手の墓地に大物がいてリザレクションがまだ残り得るなら、蘇生した1体が
+          //   そのまま返しのアタッカーになる分、脅威を+1する
+          // ・相手が青系で円形闘技場がまだ見えておらず、ガーディアンが3体以上残って
+          //   いるなら、闘技場で一斉に殴り返される分を脅威に足す（ただし上限つき）
+          const th = gmThreatInfo();
+          if (th.resurrectRisk) threat += 1;
+          if (th.unseen["円形闘技場"] > 0 && P.guardians.length >= 3 && th.foeMana >= 5) threat += Math.min(2, P.guardians.length - 2);
+          // 全体除去級が残り得る局面で盤面を広げ切る攻撃は、通しても次のターンに
+          // 一掃されて受けが崩れる分を割り引く（リードしている時ほど重くする）
+          let extra = Math.max(0, threat - poolN) * 4000;
+          if (th.sweeperRisk && C.field.length >= P.field.length + 2 && list.length >= 3) extra += 1500;
+          return extra;
         }
         let best = null;
         function consider(set){
@@ -13962,6 +14299,13 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         // 結果パネルはテキスト見出しのみ（書道風の勝敗イラストは決着演出＝playResultIntro でのみ大きく出す）
         $("result-emoji").classList.add("hidden");
         const win = winner === "P";
+        // 道場破り：CPU戦で名前付きデッキに勝ったら制覇記録を付ける
+        let dojoName = "";
+        if (S.gameMode === "cpu" && win){
+          const did = S.cpuDeckId === "omakase" ? S.cpuDeckResolved : S.cpuDeckId;
+          const de = did ? cpuDeckEntry(did) : null;
+          if (de){ recordDojoWin(de.id); dojoName = de.name; }
+        }
         if (S.gameMode !== "online"){ $("btn-rematch").style.display = ""; $("btn-to-build2").style.display = ""; }
         if (S.gameMode === "online" && NET.isHost()) NET.send({ t: "gameover", winner: winner, reason: reason });
         if (S.gameMode === "online"){
@@ -13983,7 +14327,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           renderLog();
           $("result-emoji").textContent = win ? "🏆" : "💦";
           $("result-title").textContent = win ? "勝利！" : "敗北…";
-          $("result-desc").textContent = reason + (win ? " お見事！" : " デッキを変えて再挑戦してみよう。");
+          $("result-desc").textContent = reason + (win ? " お見事！" + (dojoName ? " 「" + dojoName + "」を制覇！" : "") : " デッキを変えて再挑戦してみよう。");
         }
         /* 決着演出（勝敗とも約2秒）を挟んでから結果パネルを出す。書の出し分けは結果パネルと同じ基準 */
         playResultIntro(S.gameMode === "2p" || win, function(){ $("overlay-result").classList.add("on"); });
