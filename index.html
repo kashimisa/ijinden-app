@@ -2266,7 +2266,14 @@
          st: "ok"=公式テキスト通り実装 / "part"=一部簡易実装（noteに理由） / "kw"=キーワード・常時効果・遺業のみ */
       function haikeiDisabled(sideKey){ // 黒田官兵衛：相手の戦場のハイケイは能力すべてを失う
         const G = S.G; if (!G) return false;
-        return G[foeKeyOf(sideKey)].field.some(function(f){ return f.name === "黒田官兵衛"; });
+        // 公式テキスト「この能力は、これが起きているなら、戦場で効果を発揮する」：
+        // 官兵衛が寝ている（アタック後など）・裏向きの間は無効化は働かず、相手のハイケイの能力は戻る。
+        // 「この能力は能力によって失われない」ため、他の能力喪失（abilitiesLost等）はここでは見ない。
+        return G[foeKeyOf(sideKey)].field.some(function(f){ return f.name === "黒田官兵衛" && !f.sleeping && !f.faceDown; });
+      }
+      function rikyuOnField(){ // 森閑たる離宮：どちらかの戦場に表向きで置かれているか（離宮の効果は両者対象）
+        const G = S.G; if (!G) return false;
+        return ["P","C"].some(function(k){ return G[k].haikei.some(function(h){ return h.name === "森閑たる離宮" && !h.faceDown; }); });
       }
       function effTrait(sideKey, f){
         const c = CARD[f.name]; let tr = (c && c.trait) || "";
@@ -2418,7 +2425,7 @@
           if (atk.name === "マイケル・ファラデー") return effPower(defKey, bf) > 0; // パワー0以下にブロックされない
           if (atk.name === "好太王") return effPower(defKey, bf) > 1000; // 好太王：パワー1000以下にブロックされない
           if (atk.name === "ティムール") return !blueCountsAsRed(defKey, bf) && (CARD[bf.name].color || "").indexOf("青") < 0; // ティムール：赤にも青にもブロックされない
-          if ((CARD[atk.name].color || "").indexOf("青") >= 0 && S.G[atkKey].haikei.some(function(h){ return h.name === "火と氷の大地" && !h.faceDown; })) return !blueCountsAsRed(defKey, bf); // 火と氷の大地：青イジンは赤にブロックされない
+          if ((CARD[atk.name].color || "").indexOf("青") >= 0 && S.G[atkKey].haikei.some(function(h){ return h.name === "火と氷の大地" && !h.faceDown; }) && !haikeiDisabled(atkKey)) return !blueCountsAsRed(defKey, bf); // 火と氷の大地：青イジンは赤にブロックされない
           return true;
         }).length;
       }
@@ -2705,7 +2712,7 @@
             }
           }
         }
-        if (h.name === "紡績工場"){
+        if (h.name === "紡績工場" && !haikeiDisabled(sideKey)){
           const s = G[sideKey];
           if (s.maryoku.filter(function(m){ return !m.faceUp; }).length >= 2){
             await drawCards(sideKey, 1);
@@ -2815,7 +2822,7 @@
         {
           const s = G[sideKey];
           const mg = s.haikei.find(function(x){ return x.name === "マザーグース" && !x.faceDown; });
-          if (mg && !shuppitsuBlocked()){
+          if (mg && !shuppitsuBlocked() && !haikeiDisabled(sideKey)){
             const yellowN = s.field.filter(function(f){ return (CARD[f.name].color || "").indexOf("黄") >= 0; }).length + s.haikei.filter(function(x){ return (CARD[x.name].color || "").indexOf("黄") >= 0; }).length;
             const draws = Math.floor(yellowN / 3);
             if (draws > 0){
@@ -2889,7 +2896,7 @@
         // 青ハイケイの配置時効果（落日の王宮）／新井白石で寝かされたハイケイ自身の配置時効果は発動しない
         const shiraishiOff = h.sleeping && G[foeKeyOf(sideKey)].field.some(function(f){ return f.name === "新井白石" && !f.faceDown; });
         const f5h = FX5[h.name];
-        if (!shiraishiOff && f5h && f5h.onHaikeiPlace) await f5h.onHaikeiPlace(sideKey, h);
+        if (!shiraishiOff && !haikeiDisabled(sideKey) && f5h && f5h.onHaikeiPlace) await f5h.onHaikeiPlace(sideKey, h);
               if (!shiraishiOff) await haikeiPlacedExtra(sideKey, h);
       }
       // メインフェイズ開始時（ねね）
@@ -2936,7 +2943,7 @@
           log("「大久保利通」の能力：「" + attackers[0].name + "」はこのターン「イジンにブロックされない」を得た。");
         }
         // 純白の塔：3体以上でアタックしたとき、アタッカー1体がこのターン「イジンにブロックされない」を得る（任意）
-        if (attackers.length >= 3 && sd.haikei.some(function(h){ return h.name === "純白の塔" && !h.faceDown; })){
+        if (attackers.length >= 3 && sd.haikei.some(function(h){ return h.name === "純白の塔" && !h.faceDown; }) && !haikeiDisabled(atkKey)){
           let pick = null;
           if (isHuman(atkKey)){
             const opts = attackers.map(function(a){ return { label: "「" + a.name + "」に「イジンにブロックされない」を与える", sub: "パワー" + effPower(atkKey, a) }; });
@@ -3011,6 +3018,7 @@
           }
         }
         for (const hk of sd.haikei.filter(function(h){ return h.name === "紡績工場" && !h.faceDown; })){
+          if (haikeiDisabled(k)) break; // 黒田官兵衛：能力すべてを失っている
           if (G.over) return;
           const down = sd.maryoku.filter(function(m){ return !m.faceUp; });
           if (!down.length){
@@ -3031,6 +3039,7 @@
         }
         // 遠征軍：自分のエンドフェイズ開始時、これを山札の上に戻せる
         for (const hk of sd.haikei.filter(function(x){ return x.name === "遠征軍" && !x.faceDown; })){
+          if (haikeiDisabled(k)) break; // 黒田官兵衛：能力すべてを失っている
           let go = false;
           if (isHuman(k)){ const p = await fxChoose("「遠征軍」の能力", "エンドフェイズ：このハイケイ「遠征軍」を山札の上に戻せる。戻す？", [{ label: "山札の上に戻す" }, { label: "戻さない" }], k); go = (p === 0); }
           if (go){
@@ -3041,7 +3050,7 @@
           }
         }
         // 四面楚歌：相手のエンドフェイズ開始時、その持ち主は自分の山札の上1枚を墓地に置ける
-        if (foe.haikei.some(function(x){ return x.name === "四面楚歌" && !x.faceDown; }) && foe.deck.length){
+        if (foe.haikei.some(function(x){ return x.name === "四面楚歌" && !x.faceDown; }) && !haikeiDisabled(foeK) && foe.deck.length){
           let go = false;
           if (isHuman(foeK)){ const p = await fxChoose("「四面楚歌」の能力", "相手のエンドフェイズ：自分の山札の上1枚を墓地に置ける。置く？", [{ label: "置く" }, { label: "置かない" }], foeK); go = (p === 0); }
           else go = foe.deck.length > 5;
@@ -3863,7 +3872,7 @@ renderBattle();
         }
         return bp;
       }
-      function haikeiActive(side, name){ return side.haikei.some(function(h){ if (h.name !== name || h.faceDown) return false; if (h.sleeping && S.G){ const kk = (S.G.P === side) ? "P" : "C"; if (S.G[foeKeyOf(kk)].field.some(function(f){ return f.name === "新井白石" && !f.faceDown; })) return false; } return true; }); }
+      function haikeiActive(side, name){ return side.haikei.some(function(h){ if (h.name !== name || h.faceDown) return false; if (S.G){ const kk = (S.G.P === side) ? "P" : "C"; if (haikeiDisabled(kk)) return false; if (h.sleeping && S.G[foeKeyOf(kk)].field.some(function(f){ return f.name === "新井白石" && !f.faceDown; })) return false; } return true; }); }
       function discardFxBlocked(){ // 新島八重：戦場か墓地にいる間、手札を捨てさせる戦場の能力は発動しない
         const G = S.G; if (!G) return false;
         return ["P","C"].some(function(k){
@@ -3876,7 +3885,7 @@ renderBattle();
       }
       function shusenActive(sideKey){ // 天下分け目の主戦場：自分のハイケイとして戦場にある間（表向き）。アタック+2000の判定（effPower）と保護の判定で同じ条件を使う
         const G = S.G; if (!G) return false;
-        return G[sideKey].haikei.some(function(h){ return h.name === "天下分け目の主戦場" && !h.faceDown; });
+        return G[sideKey].haikei.some(function(h){ return h.name === "天下分け目の主戦場" && !h.faceDown; }) && !haikeiDisabled(sideKey);
       }
       // 天下分け目の主戦場の保護：「自分の魔力ゾーンのマリョクは、戦場の能力によって魔力ゾーンを離れない」
       // 保護対象は公式の用語どおり「マリョク」＝魔力ゾーンの表向きのマリョク種別カードのみ。
@@ -3917,7 +3926,7 @@ renderBattle();
           cost += 2 * cols.size;
         }
         // 二重螺旋階段：両者の墓地にマホウが合わせて2つ以上ある間、両者のマホウは魔力コスト+1
-        if (["P","C"].some(function(k){ return G[k].haikei.some(function(h){ return h.name === "二重螺旋階段" && !h.faceDown; }); })){
+        if (["P","C"].some(function(k){ return !haikeiDisabled(k) && G[k].haikei.some(function(h){ return h.name === "二重螺旋階段" && !h.faceDown; }); })){
           const mahouN = G.P.grave.concat(G.C.grave).filter(function(g){ return isMahouCard(CARD[g.name]); }).length;
           if (mahouN >= 2) cost += 1;
         }
@@ -3947,6 +3956,7 @@ renderBattle();
         if (sd.deck.length > 0) return;
         const has = sd.haikei.some(function(h){ return h.name === "精霊の島々"; }) || sd.grave.some(function(g){ return g.name === "精霊の島々"; });
         if (!has) return;
+        if (!sd.grave.some(function(g){ return g.name === "精霊の島々"; }) && haikeiDisabled(sideKey)) return; // 黒田官兵衛：戦場の「精霊の島々」は能力すべてを失う
         const foeK = foeKeyOf(sideKey), foe = G[foeK];
         const mine = sd.hand.slice(); sd.hand = [];
         mine.forEach(function(h){ sd.deck.push({ uid: h.uid, name: h.name }); });
@@ -3965,14 +3975,14 @@ renderBattle();
           const owner = G[r.sideKey];
           const kind = legacyKind(r.name);
           if (!kind) continue;
-          const hasShimen = owner.haikei.some(function(h){ return h.name === "四面楚歌" && !h.faceDown; });
+          const hasShimen = owner.haikei.some(function(h){ return h.name === "四面楚歌" && !h.faceDown; }) && !haikeiDisabled(r.sideKey);
           // 張角：ターンに1回、自分の「冥府発動」の遺業能力は、戦場でない場所から墓地に置かれたときでも発動する
           const chokaku = kind === "meifu" && owner.field.some(function(f){ return f.name === "張角" && !f.faceDown; }) && owner.chokakuSeq !== G.turnSeq;
           if (!hasShimen && !chokaku) continue;
           if (hasShimen && !chokaku && G.turn === r.sideKey) continue; // 四面楚歌は相手のターン中のミルだけが対象
           if (!owner.grave.some(function(g){ return g.uid === r.uid; })) continue;
           if (graveAbilitiesLost(r.sideKey)) continue; // モーツァルト：相手の墓地のカードは能力すべてを失う
-          if (kind !== "meifu" && G[foeKeyOf(r.sideKey)].field.some(function(f){ return f.name === "森閑たる離宮" && !f.faceDown; })) continue; // 森閑たる離宮：冥府発動でない遺業は発動しない
+          if (kind !== "meifu" && rikyuOnField()) continue; // 森閑たる離宮：冥府発動でない遺業は発動しない（両者対象）
           let use = false;
           if (isHuman(r.sideKey)){
             const p = await fxChoose("「" + r.name + "」の遺業能力（四面楚歌）", legacyDesc(r.name, kind) + "（「四面楚歌」の効果で、山札から墓地に置かれても発動できる）", [{ label: "発動する" }, { label: "発動しない" }], r.sideKey);
@@ -3991,6 +4001,7 @@ renderBattle();
         const sd = G[k];
         if (sd.maryokuRights <= 0 || sd.shihekiSeq === G.turnSeq) return;
         if (!(sd.haikei.some(function(h){ return h.name === "地上の紫微垣" && !h.faceDown; }) || sd.grave.some(function(g){ return g.name === "地上の紫微垣"; }))) return;
+        if (!sd.grave.some(function(g){ return g.name === "地上の紫微垣"; }) && haikeiDisabled(k)) return; // 黒田官兵衛：戦場の「地上の紫微垣」は能力すべてを失う
         const cands = sd.grave.filter(function(g){ return isMaryokuCard(CARD[g.name]); });
         if (!cands.length || !isHuman(k)) return;
         const opts = cands.map(function(g){ return { label: "「" + g.name + "」を表向きで置く", sub: "マリョク Lv" + CARD[g.name].level }; });
@@ -4810,7 +4821,7 @@ await processDestruction(evs);
 renderBattle();
 }},
       "黒船": { st: "ok", note: "配置時の効果は haikeiPlacedExtra、装備時の効果（アタッカーになったとき両者のガーディアンを手札に戻す）は equipAttackerEffects で実装"},
-      "森閑たる離宮": { st: "ok", note: "「冥府発動」でない遺業能力の封じと、戦場から墓地に置かれるたびの捨て札は未実装"},
+      "森閑たる離宮": { st: "ok", note: "「冥府発動」でない遺業能力の封じ（両者対象）と、戦場から墓地に置かれるたびの捨て札（両者対象）は processDestruction／rikyuOnField で実装"},
       "ダンダラ羽織": { st: "ok", legacy: "fukugen", equip: true, note: "装備時の「特性：志願」の付与と、ガーディアンがいない間の条件キーワード（即応／ダブルプレッシャー）は effTrait／hasKwEff で実装"},
       "エアロオーラ": { st: "ok", legacy: "maryokuka", note: "冥装は meisouUse＋equipCandidates で実装。装備時の効果（紫の間ダブルプレッシャー・アタック+2000）は hasKwEff／effPower で実装",
 mahou: async function(k, inst){ await drawCards(k, 1); log("「エアロオーラ」：" + whoName(k) + "は1ドローした。"); renderBattle();}},
@@ -5163,7 +5174,7 @@ renderBattle();
         // 曹丕【執筆】：ハイケイが戦場に置かれたターン、戦場のイジンは「色：黄」を得る
         if (G && G.yellowGrantSeq === G.turnSeq && col.indexOf("黄") < 0) col += "黄";
         // 英傑集う大河：自分の戦場の黄のイジンは「色：赤 青 緑」を得る
-        if (G && (c.color || "").indexOf("黄") >= 0 && G[k].haikei.some(function(h){ return h.name === "英傑集う大河" && !h.faceDown; })){
+        if (G && (c.color || "").indexOf("黄") >= 0 && G[k].haikei.some(function(h){ return h.name === "英傑集う大河" && !h.faceDown; }) && !haikeiDisabled(k)){
           for (const ch of "赤青緑") if (col.indexOf(ch) < 0) col += ch;
         }
         return col;
@@ -5173,7 +5184,7 @@ renderBattle();
         const G = S.G; if (!G) return false;
         const sd = G[k];
         if (sd.field.some(function(f){ return !f.faceDown && effColors(k, f).indexOf(ch) >= 0; })) return true;
-        if (sd.haikei.some(function(h){ return !h.faceDown && ((CARD[h.name].color || "").indexOf(ch) >= 0 || (h.name === "三層の舎利殿" && "赤青緑".indexOf(ch) >= 0)); })) return true; // 三層の舎利殿は「色：赤 青 緑」を得る
+        if (sd.haikei.some(function(h){ return !h.faceDown && ((CARD[h.name].color || "").indexOf(ch) >= 0 || (h.name === "三層の舎利殿" && "赤青緑".indexOf(ch) >= 0 && !haikeiDisabled(k))); })) return true; // 三層の舎利殿は「色：赤 青 緑」を得る（能力で得る色は官兵衛で失われる）
         return sd.maryoku.some(function(m){ return m.faceUp && sideCardColor(sd, m.name).indexOf(ch) >= 0; });
       }
       // モーツァルト：相手の墓地のカードは能力すべてを失う／リンカン：相手のターンの間、墓地のカードは能力すべてを失う
@@ -5186,7 +5197,7 @@ renderBattle();
       // 二重螺旋階段：戦場にある間、自分と相手の墓地のマホウは能力によって墓地を離れない
       function graveMahouLocked(){
         const G = S.G; if (!G) return false;
-        return ["P","C"].some(function(k){ return G[k].haikei.some(function(h){ return h.name === "二重螺旋階段" && !h.faceDown; }); });
+        return ["P","C"].some(function(k){ return !haikeiDisabled(k) && G[k].haikei.some(function(h){ return h.name === "二重螺旋階段" && !h.faceDown; }); });
       }
       // 戦場の「音楽」カード（イジン＋ハイケイ、両者）の異なる名前の数
       function musicNameCount(){
@@ -5213,7 +5224,7 @@ renderBattle();
       // 禁制の御殿：両者の戦場のイジンは能力で手札に戻らない
       function ijinReturnBlocked(){
         const G = S.G; if (!G) return false;
-        return ["P","C"].some(function(k){ return G[k].haikei.some(function(h){ return h.name === "禁制の御殿" && !h.faceDown; }); });
+        return ["P","C"].some(function(k){ return !haikeiDisabled(k) && G[k].haikei.some(function(h){ return h.name === "禁制の御殿" && !h.faceDown; }); });
       }
       // エリザベス1世：自分の魔力ゾーンからカードが能力で離れるたび（ターン1回）、相手のパワー3000以下のイジン1体を破壊できる
       async function noteMaryokuLeft(k){
@@ -5267,7 +5278,7 @@ renderBattle();
         const c = CARD[f.name]; if (!c) return false;
         if ((c.color || "").indexOf("赤") >= 0) return true;
         const G = S.G; if (!G) return false;
-        return c.level <= 2 && G[foeKeyOf(k)].haikei.some(function(h){ return h.name === "火と氷の大地" && !h.faceDown; });
+        return c.level <= 2 && !haikeiDisabled(foeKeyOf(k)) && G[foeKeyOf(k)].haikei.some(function(h){ return h.name === "火と氷の大地" && !h.faceDown; });
       }
       // ガーディアンがブロッカーになれるか（寝ている／玄宗の制限）
       function guardianCanBlock(defKey, atk){
@@ -5281,7 +5292,7 @@ renderBattle();
       // 円形闘技場：自分のターンの間、自分のガーディアンはパワー3000のイジンでもある
       function arenaActive(sideKey){
         const G = S.G; if (!G || G.over) return false;
-        return G.turn === sideKey && G[sideKey].haikei.some(function(h){ return h.name === "円形闘技場" && !h.faceDown; });
+        return G.turn === sideKey && G[sideKey].haikei.some(function(h){ return h.name === "円形闘技場" && !h.faceDown; }) && !haikeiDisabled(sideKey);
       }
       function arenaRevert(atkKey){
         const G = S.G; if (!G) return;
@@ -5589,7 +5600,7 @@ renderBattle();
             const n = destroyed.filter(function(d){ return d.sideKey === foeK && d.kind === "guardian"; }).length;
             if (n > 0){ await drawCards(k, n); log("「シャルル7世」の能力：相手のガーディアンが破壊されたので、" + whoName(k) + "は" + n + "ドローした。"); }
           }
-          if (s.haikei.some(function(h){ return h.name === "革命の広場" && !h.faceDown; })){
+          if (s.haikei.some(function(h){ return h.name === "革命の広場" && !h.faceDown; }) && !haikeiDisabled(k)){
             const n = destroyed.filter(function(d){ return d.kind === "ijin"; }).length;
             if (n > 0){ await drawCards(k, n); log("「革命の広場」の能力：イジンが破壊されたので、" + whoName(k) + "は" + n + "ドローした。"); }
           }
@@ -5632,7 +5643,7 @@ renderBattle();
         }
         const sd = G[k];
         // モナ・リザ：自分のメインフェイズ開始時、手札の「美術」カード1つを墓地に置いて1ドローできる
-        if (sd.haikei.some(function(h){ return h.name === "モナ・リザ" && !h.faceDown; })){
+        if (sd.haikei.some(function(h){ return h.name === "モナ・リザ" && !h.faceDown; }) && !haikeiDisabled(k)){
           const cands = sd.hand.filter(function(h){ return (CARD[h.name].trait || "") === "美術"; });
           if (cands.length){
             let pick = null;
@@ -5652,7 +5663,7 @@ renderBattle();
           }
         }
         // 革命の広場：自分のメインフェイズ開始時、自分のイジン1体を破壊できる
-        if (sd.haikei.some(function(h){ return h.name === "革命の広場" && !h.faceDown; }) && sd.field.length){
+        if (sd.haikei.some(function(h){ return h.name === "革命の広場" && !h.faceDown; }) && !haikeiDisabled(k) && sd.field.length){
           let go = false;
           if (isHuman(k)){ const p = await fxChoose("「革命の広場」の能力", "メインフェイズ開始時：自分の戦場のイジン1体を破壊できる（破壊されるたび1ドローする効果もある）。発動する？", [{ label: "発動する" }, { label: "発動しない" }], k); go = (p === 0); }
           else go = sd.field.some(function(f){ return effPower(k, f) <= 1000; });
@@ -5662,7 +5673,7 @@ renderBattle();
           }
         }
         // 落日の王宮：自分のメインフェイズ開始時、山札の上1枚を墓地に置いて、墓地のカード1つを手札に戻せる
-        if (sd.haikei.some(function(h){ return h.name === "落日の王宮" && !h.faceDown; }) && sd.deck.length && sd.grave.length){
+        if (sd.haikei.some(function(h){ return h.name === "落日の王宮" && !h.faceDown; }) && !haikeiDisabled(k) && sd.deck.length && sd.grave.length){
           let go = false;
           if (isHuman(k)){ const p = await fxChoose("「落日の王宮」の能力", "メインフェイズ開始時：自分の山札の上から1枚を墓地に置いて、自分の墓地のカード1つを手札に戻せる。発動する？", [{ label: "発動する" }, { label: "発動しない" }], k); go = (p === 0); }
           else go = true;
@@ -7653,7 +7664,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         if (abilitiesBlocked()) return;
         for (const k2 of ["P", "C"]){
           const sd2 = G[k2];
-          if (!sd2.haikei.some(function(h){ return h.name === "渡川の陣" &&!h.faceDown;})) continue;
+          if (!sd2.haikei.some(function(h){ return h.name === "渡川の陣" &&!h.faceDown;}) || haikeiDisabled(k2)) continue;
           if (!destroyed.some(function(d){ return d.sideKey === k2 && d.kind === "ijin";})) continue;
           const milled = millCards(foeKeyOf(k2), 1);
           log("「渡川の陣」の能力：自分のイジンが破壊されたため、相手の山札の上" + milled.length + "枚を墓地に置いた。");
@@ -7807,6 +7818,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         // 渡川の陣：自分のイジン1体を破壊できる
         for (const hk of sd.haikei.filter(function(h){ return h.name === "渡川の陣" &&!h.faceDown;})){
           if (G.over) return;
+          if (haikeiDisabled(k)) break; // 黒田官兵衛：能力すべてを失っている
           if (!sd.field.length) break;
           let go = false;
           if (isHuman(k)){ const p = await fxChoose("「渡川の陣」の能力", "自分のエンドフェイズ：自分のイジン1体を破壊できる。発動する？", [{ label: "発動する"}, { label: "発動しない"}], k); go = (p === 0);}
@@ -7816,6 +7828,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         }
         // 擬洋風建築：イジン召喚権もマリョク配置権も0なら破壊される
         for (const hk of sd.haikei.filter(function(h){ return h.name === "擬洋風建築" &&!h.faceDown;})){
+          if (haikeiDisabled(k)) break; // 黒田官兵衛：能力すべてを失っている（自己破壊も起きない）
           if (sd.summonRights <= 0 && sd.maryokuRights <= 0){
             log("「擬洋風建築」の能力：イジン召喚権もマリョク配置権も0のため、破壊される。");
             await processDestruction([{ sideKey: k, kind: "haikei", uid: hk.uid}]);
@@ -7832,6 +7845,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           const owner = G[ok2];
           for (const hk of owner.haikei.filter(function(h){ return h.name === "喀血の流行り病" &&!h.faceDown;})){
             if (G.over) return;
+            if (haikeiDisabled(ok2)) continue; // 黒田官兵衛：その持ち主のハイケイは能力すべてを失っている
             if (!sd.field.length){
               log("「喀血の流行り病」の能力：ターンプレイヤーの戦場にイジンがいないため、破壊される。");
               await processDestruction([{ sideKey: ok2, kind: "haikei", uid: hk.uid}]);
@@ -7845,6 +7859,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         // 擬洋風建築：自分のメインフェイズ開始時、イジン召喚権+1かマリョク配置権+1
         for (const hk of sd.haikei.filter(function(h){ return h.name === "擬洋風建築" &&!h.faceDown;})){
           if (G.over) return;
+          if (haikeiDisabled(k)) break; // 黒田官兵衛：能力すべてを失っている
           let act = 0;
           if (isHuman(k)){
             const pi = await fxChoose("「擬洋風建築」の能力", "自分のメインフェイズ開始時：どちらかの権利を+1できる。", [{ label: "イジン召喚権+1", sub: ""}, { label: "マリョク配置権+1", sub: ""}, { label: "発動しない", sub: ""}], k);
@@ -10090,7 +10105,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           if (f.name === "世阿弥" && sd.field.some(function(x){ return (CARD[x.name].level || 0) <= 3; })) p += 2000; // 世阿弥：レベル3以下のイジンが自分の戦場にいる間「パワー+2000」
           if (f.name !== "姜維" && (c.color || "").indexOf("黄") >= 0 && sd.field.some(function(x){ return x.name === "姜維" && !x.faceDown; })) p += 3000; // 姜維：自分の他の黄のイジンは「パワー+3000」を得る
           // 蒸気機関車：魔力ゾーンか戦場（ハイケイ／装備中）に置かれている間、自分のイジンすべてが自分のハイケイ1つにつき+500
-          const loco = sd.haikei.some(function(h){ return h.name === "蒸気機関車" && !h.faceDown; }) || sd.maryoku.some(function(m){ return m.name === "蒸気機関車" && m.faceUp; }) || (sd.equipped || []).some(function(e){ return e.name === "蒸気機関車"; });
+          const loco = (sd.haikei.some(function(h){ return h.name === "蒸気機関車" && !h.faceDown; }) && !haikeiDisabled(sideKey)) || sd.maryoku.some(function(m){ return m.name === "蒸気機関車" && m.faceUp; }) || (sd.equipped || []).some(function(e){ return e.name === "蒸気機関車"; });
           if (loco) p += 500 * sd.haikei.length;
         }
         return p;
@@ -10222,9 +10237,9 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         let d = 0;
         for (let i = 0; i < n && side.deck.length; i++){ side.hand.push(side.deck.shift()); d++; }
         if (side.deck.length === 0) seireiCheck(sideKey);
-        if (d > 0 && !S.G.noModernBonus && !S.G.yoshinobuBusy){
+        if (d > 0 && !S.G.noModernBonus && !S.G.yoshinobuBusy && !S.G.nonFieldDraw){
           const yk = foeKeyOf(sideKey);
-          if (S.G[yk].field.some(function(f){ return f.name === "徳川慶喜"; }) && side.hand.length){
+          if (S.G[yk].field.some(function(f){ return f.name === "徳川慶喜" && !f.faceDown; }) && side.hand.length){
             S.G.yoshinobuBusy = true;
             log("「徳川慶喜」の能力：戦場の能力によってドローしたので、" + whoName(sideKey) + "は手札1枚を墓地に置く。");
             await chooseDiscards(sideKey, 1, "「徳川慶喜」の能力");
@@ -10573,7 +10588,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         log(whoName(sideKey) + "は手札から " + names.join("、") + " を墓地に置いた。");
         renderBattle();
         // 払暁の城壁：手札から墓地に置かれた自分の「冥府発動」遺業も発動できる（ターンに1回）
-        if (!abilitiesBlocked() && side.hakkyoSeq !== G.turnSeq && (side.haikei.some(function(h){ return h.name === "払暁の城壁" && !h.faceDown; }) || side.grave.some(function(g){ return g.name === "払暁の城壁"; }))){
+        if (!abilitiesBlocked() && side.hakkyoSeq !== G.turnSeq && ((side.haikei.some(function(h){ return h.name === "払暁の城壁" && !h.faceDown; }) && !haikeiDisabled(sideKey)) || side.grave.some(function(g){ return g.name === "払暁の城壁"; }))){
           for (const c of dropped){
             if (side.hakkyoSeq === G.turnSeq) break;
             if (legacyKind(c.name) !== "meifu") continue;
@@ -10640,6 +10655,9 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
       }
       async function processDestruction(events, calloutDone){
         const G = S.G; if (!events.length || G.over) return;
+        // 森閑たる離宮：破壊イベント開始時点の存在を控える（離宮自身が同時に破壊されても、
+        // そのイベントで墓地に置かれたカードすべてに捨て札効果が及ぶ。効果は両者対象）
+        const rikyuAtStart = ["P","C"].some(function(k2){ return G[k2].haikei.some(function(h){ return h.name === "森閑たる離宮" && !h.faceDown; }); });
         const claraAtStart = {
           P: G.P.field.some(function(f){ return f.name === "クララ・バートン"; }),
           C: G.C.field.some(function(f){ return f.name === "クララ・バートン"; }),
@@ -10691,7 +10709,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         if (!calloutDone){
           for (let fi2 = events.length - 1; fi2 >= 0; fi2--){
             const ev = events[fi2];
-            if (!G[ev.sideKey].haikei.some(function(h){ return h.name === "炎上がる天守閣" && !h.faceDown; })) continue;
+            if (!G[ev.sideKey].haikei.some(function(h){ return h.name === "炎上がる天守閣" && !h.faceDown; }) || haikeiDisabled(ev.sideKey)) continue;
             if (ev.kind === "guardian"){ log("「炎上がる天守閣」の効果：自分のガーディアンは戦場の能力によって戦場を離れない！"); events.splice(fi2, 1); continue; }
             if (ev.kind === "ijin"){
               const inst0 = findFieldInst(ev.sideKey, "ijin", ev.uid);
@@ -10751,7 +10769,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         destroyed.forEach(function(d){ if (d.kind === "ijin" && d.inst.attackedSeq === G.turnSeq) G.atkDestroyedSeq = G.turnSeq; });
         // 炎上がる天守閣：破壊されたとき、持ち主は3ドローする
         for (const d of destroyed.slice()){
-          if (d.kind === "haikei" && d.inst.name === "炎上がる天守閣"){
+          if (d.kind === "haikei" && d.inst.name === "炎上がる天守閣" && !haikeiDisabled(d.sideKey)){
             await drawCards(d.sideKey, 3);
             log("「炎上がる天守閣」の能力：破壊されたので、" + whoName(d.sideKey) + "は3ドローした。");
           }
@@ -10904,7 +10922,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           }
         }
         // 森閑たる離宮：カードが戦場から墓地に置かれるたび、「冥府発動」を持っていないなら、そのカードのプレイヤーは手札1枚を墓地に置く
-        if (["P","C"].some(function(k2){ return G[k2].haikei.some(function(h){ return h.name === "森閑たる離宮" && !h.faceDown; }); })){
+        if (rikyuAtStart || rikyuOnField()){
           for (const d of destroyed.slice()){
             if (legacyKind(d.inst.name) === "meifu") continue;
             if (!G[d.sideKey].hand.length) continue;
@@ -10934,7 +10952,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           if (kind !== "meifu" && G.turn === ariKey && G[ariKey].field.some(function(f){ return f.name === "アリストテレス"; })){ log("「アリストテレス」の効果で「" + d.inst.name + "」の遺業能力は発動しない。", "sys"); continue; }
           if (blocked){ log("太白のピラーの効果で「" + d.inst.name + "」の遺業能力は発動できない。", "sys"); continue; }
           if (graveAbilitiesLost(d.sideKey)){ log("「ヴォルフガング・アマデウス・モーツァルト」の効果で、" + whoName(d.sideKey) + "の墓地のカードは能力すべてを失っているため、「" + d.inst.name + "」の遺業能力は発動しない。", "sys"); continue; }
-          if (kind !== "meifu" && G[ariKey].field.some(function(f){ return f.name === "森閑たる離宮" && !f.faceDown; })){ log("「森閑たる離宮」の効果で、「" + d.inst.name + "」の遺業能力（冥府発動以外）は発動しない。", "sys"); continue; }
+          if (kind !== "meifu" && rikyuOnField()){ log("「森閑たる離宮」の効果で、「" + d.inst.name + "」の遺業能力（冥府発動以外）は発動しない。", "sys"); continue; }
           if (kind !== "meifu" && ownerSide.noLegacySeq === G.turnSeq){ log("「サンダーボルト」の効果で、「" + d.inst.name + "」の遺業能力（冥府発動以外）はこのターン発動しない。", "sys"); continue; }
           let use = false;
           if (isHuman(d.sideKey)){
@@ -10943,7 +10961,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           } else if (kind === "meifu") {
             use = cpuMeifuDecision(d.sideKey, d.inst); // 冥府発動は専用判断（タイムディレイション等）
           } else if (kind === "hankon") {
-            use = (ownerSide.guardians.length > 0 || ownerSide.haikei.some(function(h){ return h.name === "籠城戦" && !h.faceDown; })) && ownerSide.field.length < 7; // 反魂：ガーディアンを戻して戦場に置く（籠城戦で代用可）
+            use = (ownerSide.guardians.length > 0 || (ownerSide.haikei.some(function(h){ return h.name === "籠城戦" && !h.faceDown; }) && !haikeiDisabled(d.sideKey))) && ownerSide.field.length < 7; // 反魂：ガーディアンを戻して戦場に置く（籠城戦で代用可）
           } else {
             use = (kind === "fukugen" || kind === "draw" || kind === "kodama" || kind === "tefuda" || kind === "soshin" || kind === "deckUD"); // CPUは自動解決できる遺業だけ使う
           }
@@ -10961,7 +10979,12 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         }
         await checkMilledLegacies();
       }
+      // 遺業能力は墓地のカードの能力であり「戦場の能力」ではないため、その解決中のドローは徳川慶喜の対象外にする
       async function activateLegacy(sideKey, inst, kind){
+        const prevNF = S.G.nonFieldDraw; S.G.nonFieldDraw = true;
+        try { await activateLegacyInner(sideKey, inst, kind); } finally { S.G.nonFieldDraw = prevNF; }
+      }
+      async function activateLegacyInner(sideKey, inst, kind){
         const G = S.G, side = G[sideKey];
         const who = whoName(sideKey);
         if (!isHuman(sideKey)) setTicker("CPUが「" + inst.name + "」の遺業を使った"); // 遺業のカード名は墓地の公開情報
@@ -11015,7 +11038,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         } else if (kind === "hankon"){
           // 遺業【反魂】：自分のガーディアン1体を山札の下に戻して、このカードを戦場に置く
           if (graveToFieldBlocked(sideKey)){ log("「フランツ・シューベルト」の効果で、墓地のカードを戦場に置けない。", "sys"); return; }
-          const rojou = side.haikei.find(function(h){ return h.name === "籠城戦" && !h.faceDown; });
+          const rojou = haikeiDisabled(sideKey) ? null : side.haikei.find(function(h){ return h.name === "籠城戦" && !h.faceDown; }); // 黒田官兵衛：籠城戦が能力を失っている間は代用できない
           if (!side.guardians.length && !rojou){ log(who + "の「" + inst.name + "」の遺業【反魂】：山札の下に戻せるガーディアンがなかった。"); return; }
           let useRojou = false;
           if (rojou && !side.guardians.length) useRojou = true;
@@ -11077,7 +11100,12 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
       }
 
       /* ---- マホウ効果の解決（通常使用・冥府発動で共用） ---- */
+      // 手札から使ったマホウの効果は「戦場の能力」ではないため、その解決中のドローは徳川慶喜の対象外にする
       async function resolveMahouEffect(sideKey, name, inst, viaMeifu){
+        const prevNF = S.G.nonFieldDraw; S.G.nonFieldDraw = true;
+        try { await resolveMahouEffectInner(sideKey, name, inst, viaMeifu); } finally { S.G.nonFieldDraw = prevNF; }
+      }
+      async function resolveMahouEffectInner(sideKey, name, inst, viaMeifu){
         const G = S.G, side = G[sideKey], foeKey = foeKeyOf(sideKey), foe = G[foeKey];
         const who = whoName(sideKey);
         const f2m = FX2[name] || FX3[name] || FX4[name] || FX5[name] || FX6[name];
@@ -11396,7 +11424,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           else { await drawCards(sideKey, 1); log("「石田三成」の能力【決起】：1ドローした。"); }
           renderBattle();
         }
-        if (sd.haikei.some(function(h){ return h.name === "籠城戦" && !h.faceDown; })){
+        if (sd.haikei.some(function(h){ return h.name === "籠城戦" && !h.faceDown; }) && !haikeiDisabled(sideKey)){
           await drawCards(sideKey, 1);
           log("「籠城戦」の能力【決起】：1ドローした。");
           renderBattle();
@@ -11584,7 +11612,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           renderBattle();
         }
         // 暴風岬：自分のイジン1体を手札に戻して1ドロー
-        if (sd.haikei.some(function(h){ return h.name === "暴風岬" && !h.faceDown; }) && sd.field.length){
+        if (sd.haikei.some(function(h){ return h.name === "暴風岬" && !h.faceDown; }) && !haikeiDisabled(k) && sd.field.length){
           const cands = ownIjinCands(k);
           if (isHuman(k)) cands.push({ skip: true, label: "発動しない", sub: "" });
           const pick = await fxPickOne(k, "「暴風岬」の能力", "エンドフェイズ：自分のイジン1体を手札に戻して、1ドローできる。", cands);
@@ -11607,7 +11635,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           renderBattle();
         }
         // 蒸気機関車：山札の上から2枚を見て、ハイケイをすきなだけ戦場に置き、残りを手札に加える
-        if (sd.haikei.some(function(h){ return h.name === "蒸気機関車" && !h.faceDown; }) && sd.deck.length){
+        if (sd.haikei.some(function(h){ return h.name === "蒸気機関車" && !h.faceDown; }) && !haikeiDisabled(k) && sd.deck.length){
           let go = !isHuman(k);
           if (isHuman(k)){ const p = await fxChoose("「蒸気機関車」の能力", "エンドフェイズ：山札の上から2枚を見て、ハイケイをすきなだけ戦場に置き、残りを手札に加える。発動する？", [{ label: "発動する" }, { label: "発動しない" }], k); go = (p === 0); }
           if (go){
@@ -11624,7 +11652,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           }
         }
         // 三層の舎利殿：山札の上から1枚を見る／これを破壊して山札をシャッフルできる
-        if (sd.haikei.some(function(h){ return h.name === "三層の舎利殿" && !h.faceDown; })){
+        if (sd.haikei.some(function(h){ return h.name === "三層の舎利殿" && !h.faceDown; }) && !haikeiDisabled(k)){
           if (sd.deck.length && isHuman(k)) await fxInfo("「三層の舎利殿」の能力", "山札の上から1枚を見た：「" + sd.deck[0].name + "」（この情報はあなただけが見ている）", k);
           else if (sd.deck.length) log("「三層の舎利殿」の能力：山札の上から1枚を見た。");
           let go = false;
@@ -11644,7 +11672,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         const G = S.G; if (!G || G.over || abilitiesBlocked()) return;
         const sd = G[k];
         // 凱旋門：戦場に「思想」カードがある間、自分の墓地の徴募はアタッカーが破壊されていなくてもバトルしているなら発動する
-        const gaisenRelax = sd.haikei.some(function(h){ return h.name === "凱旋門" && !h.faceDown; }) && ["P","C"].some(function(k2){ return G[k2].field.some(function(f){ return !f.faceDown && effTrait(k2, f) === "思想"; }); });
+        const gaisenRelax = sd.haikei.some(function(h){ return h.name === "凱旋門" && !h.faceDown; }) && !haikeiDisabled(k) && ["P","C"].some(function(k2){ return G[k2].field.some(function(f){ return !f.faceDown && effTrait(k2, f) === "思想"; }); });
         const cond = G.atkDestroyedSeq === G.turnSeq || (gaisenRelax && G.battledSeq === G.turnSeq);
         if (!cond) return;
         const shibaiWatcher = async function(fromGrave){
@@ -11799,7 +11827,8 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
       async function haikeiPlacedExtra(sideKey, h){
         const G = S.G; if (!G || G.over) return;
         const sd = G[sideKey];
-        if (h.name === "黒船"){
+        const selfOff = haikeiDisabled(sideKey); // 黒田官兵衛：置かれたハイケイ自身の能力は失われている
+        if (h.name === "黒船" && !selfOff){
           if (sd.hand.length && G[foeKeyOf(sideKey)].haikei.length){
             let go = !isHuman(sideKey);
             if (isHuman(sideKey)){ const p = await fxChoose("「黒船」の能力", "手札1枚を墓地に置いて、相手のハイケイ1つを破壊できる。発動する？", [{ label: "発動する" }, { label: "発動しない" }], sideKey); go = (p === 0); }
@@ -11810,7 +11839,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
             }
           }
         }
-        if (h.name === "風神雷神図"){
+        if (h.name === "風神雷神図" && !selfOff){
           const n = sd.field.filter(function(f){ return effTrait(sideKey, f) === "美術" && (CARD[f.name].color || "").indexOf("黄") >= 0; }).length
                   + sd.haikei.filter(function(x){ return (CARD[x.name].trait || "") === "美術" && (CARD[x.name].color || "").indexOf("黄") >= 0; }).length;
           if (n >= 3 && sd.deck.length){
@@ -11824,7 +11853,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
             renderBattle();
           }
         }
-        if (h.name === "茅葺き屋根の張出し舞台"){
+        if (h.name === "茅葺き屋根の張出し舞台" && !selfOff){
           const cands = ownIjinCands(sideKey, function(f){ return hasKeyword(f.name, "執筆"); });
           if (cands.length){
             if (isHuman(sideKey)) cands.push({ skip: true, label: "発動しない", sub: "" });
@@ -11933,6 +11962,11 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         const f2 = FX2[inst.name] || FX3[inst.name] || FX4[inst.name] || FX5[inst.name] || FX6[inst.name];
         await maryokuPlacedWatchers(sideKey, inst);
         if ((!fx || !fx.onMaryokuPlace) && !(f2 && f2.onMaryokuPlace)){ await busotennDrain(); return; }
+        // 置かれたマリョク自身の能力は魔力ゾーンの能力であり「戦場の能力」ではないため、その解決中のドローは徳川慶喜の対象外にする
+        const prevNF = S.G.nonFieldDraw; S.G.nonFieldDraw = true;
+        try { await fireOnMaryokuPlaceSelf(sideKey, inst, f2); } finally { S.G.nonFieldDraw = prevNF; }
+      }
+      async function fireOnMaryokuPlaceSelf(sideKey, inst, f2){
         if (S.G[sideKey].mzMutedTurn === S.G.turnSeq){ log("ソーラーフレアの効果で「" + inst.name + "」の魔力ゾーンの能力は発動しない。", "sys"); return; }
         const who = whoName(sideKey);
         if (inst.name === "ハンドミラー"){
@@ -11958,6 +11992,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         const copies = side.haikei.filter(function(h){ return h.name === "浪士集う長屋"; }).length;
         if (!copies || G.over) return;
         if (abilitiesBlocked()){ if (isHuman(sideKey)) log("太白のピラーの効果で「浪士集う長屋」の能力は発動できない。", "sys"); return; }
+        if (haikeiDisabled(sideKey)){ if (isHuman(sideKey)) log("「黒田官兵衛」の効果で、「浪士集う長屋」は能力すべてを失っているため発動できない。", "sys"); return; }
         const who = whoName(sideKey);
         for (let c = 0; c < copies; c++){
           const max = Math.min(3, side.deck.length);
@@ -12246,6 +12281,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         if (!first){
           // ターン開始バナーが消えてから、ドローの飛行開始と同時に「ドロー」を出す
           await wait(1250);
+          G.noModernBonus = true; // ターン開始時の通常ドローはモダンアートの殿堂・米百俵・徳川慶喜の対象外（CPU側は指定済みだったが人間側は指定漏れで、慶喜が通常ドローにも発動していた）
           // アイザック・ニュートン：ドローフェイズ開始時、手札10枚以上なら勝利。その間は山札から引けない
           if (side.field.some(function(f){ return f.name === "アイザック・ニュートン" && !f.faceDown; }) && !abilitiesBlocked()){
             if (side.hand.length >= 10){ endGame(k, "「アイザック・ニュートン」の能力：ドローフェイズ開始時に手札が10枚以上だったため、" + whoName(k) + "の勝利！"); return; }
