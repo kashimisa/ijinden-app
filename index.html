@@ -2214,7 +2214,7 @@
       (function(){
         "use strict";
         var SPECIAL_DAY = "2026-12-08";
-        var PREVIEW_DEFAULT_ON = false; // true=日付に関係なく常時ON（先行プレビュー） / false=日付判定のみ
+        var PREVIEW_DEFAULT_ON = true; // true=日付に関係なく常時ON（先行プレビュー） / false=日付判定のみ
         var override = null; // null=自動判定 / true・false=5回タップによる手動切替
         function jstToday(){
           try {
@@ -2383,7 +2383,7 @@
 
       /* 公式カード画像（one-draw.jp へのホットリンク。読めない場合はテキスト表示にフォールバック） */
       /* 無色カード詳細（第3弾で追加分） */
-      const COLORLESS_DETAIL = {"オブシディアン":{"dt":"マリョク","cost":0,"t":"","lg":"遺業能力：魔力化","lk":"maryokuka"},"ストーンマスク":{"dt":"マリョク","cost":0,"t":"イジン召喚によってイジンが自分の戦場に置かれる際、そのイジンに装備させてもよい。\n \n装備 : 戦場に置かれたとき、1ドローする。","lg":"遺業能力：復元","lk":"fukugen"},"ホムンクルス":{"dt":"マリョク","cost":0,"t":"自分のメインフェイズが開始したとき、自分の手札のレベル3以下のイジン1体を指定して発動できる。そのイジンを戦場に置いて、これを墓地に置く。\n \n冥装（イジン召喚によってイジンが自分の戦場に置かれる際、墓地のこれを、そのイジンに装備させてもよい）\n \n装備 ： 「色 ： 赤 青 緑 黄 紫」"},"遁甲盤":{"dt":"マリョク","cost":0,"t":"相手のターンのブロックステップが開始したとき、これが魔力ゾーンに裏で置かれているなら、これを表にして、アタッカー1体を指定して発動できる。そのアタッカーをアタッカーでない状態にする。","lg":"遺業能力：これを手札に戻す。","lk":"hand"}};
+      const COLORLESS_DETAIL = {"オブシディアン":{"dt":"マリョク","cost":0,"t":"","lg":"遺業能力：魔力化","lk":"maryokuka"},"ストーンマスク":{"dt":"マリョク","cost":0,"t":"イジン召喚によってイジンが自分の戦場に置かれる際、そのイジンに装備させてもよい。\n \n装備 : 戦場に置かれたとき、1ドローする。","lg":"遺業能力：復元","lk":"fukugen"},"ホムンクルス":{"dt":"マリョク","cost":0,"t":"自分のメインフェイズが開始したとき、自分の手札のレベル3以下のイジン1体を指定して発動できる。そのイジンを戦場に置いて、これを墓地に置く。\n \n冥装（イジン召喚によってイジンが自分の戦場に置かれる際、墓地のこれを、そのイジンに装備させてもよい）\n \n装備 ： 「色 ： 赤 青 緑 黄 紫」"},"遁甲盤":{"dt":"マリョク","cost":0,"t":"相手のターンのブロックステップが開始したとき、これが魔力ゾーンに裏で置かれているなら、これを表にして、アタッカー1体を指定して発動できる。そのアタッカーをアタッカーでない状態にする。","lg":"遺業能力：これを手札に戻す。","lk":"hand"},"ギルデッドグース":{"dt":"マリョク","cost":0,"t":"この能力は、相手のエンドフェイズが開始したときに魔力ゾーンで発動できる。2ドローして、これを山札の上に戻す。","lg":"遺業能力：復元（これを魔力ゾーンに置く）","lk":"fukugen"},"チャルカ":{"dt":"マリョク","cost":0,"t":"この能力は、これが魔力ゾーンに置かれたときに発動する。「赤 青 緑 黄 紫」から1つを選ぶ。これは、このターンに限り選んだ色を得る。","lg":"遺業能力：魔力化（これを裏向きで魔力ゾーンに置く）","lk":"maryokuka"},"オリーブの枝":{"dt":"マリョク","cost":0,"t":"この能力は魔力ゾーンで効果を発揮する。自分と相手の戦場のレベル5以上でないイジンは、アタッカーにもブロッカーにもなれない\n \n消耗（自分のスタートフェイズで裏にする）","lg":"遺業能力：復元（これを魔力ゾーンに置く）","lk":"fukugen"},"ハースストーン":{"dt":"マリョク","cost":0,"t":"この能力は、自分の魔力ゾーンに『ストーン』マリョクが置かれたときに魔力ゾーンで発動する。1ドローする。","lg":"遺業能力：復元（これを魔力ゾーンに置く）","lk":"fukugen"},"トランスポーター":{"dt":"マリョク","cost":0,"t":"魔力ゾーンに置かれたとき、以下から1つを発動する。\n・自分の手札のレベル2以下のイジン1体を指定して発動できる。そのイジンを戦場に置く。\n・1ドローする。","lg":"遺業能力：1ドローする。","lk":"draw"},"アセイミー":{"dt":"マリョク","cost":0,"t":"魔力ゾーンに置かれたとき、自分の魔力ゾーンの裏のカードで、表が『サークル』マリョクのもの1つ以上を指定して発動できる。それらのカードすべてを表にする。","lg":"遺業能力：復元","lk":"fukugen"},"ホプロン":{"dt":"マリョク","cost":0,"t":"イジン召喚によってイジンが自分の戦場に置かれる際、そのイジンに装備させてもよい。\n \n装備：バトルの間、自分の戦場のイジンは、相手の能力によって破壊されず、相手の能力によって戦場を離れない。","lg":"遺業能力：復元","lk":"fukugen"},"ピクシーダスト":{"dt":"マリョク","cost":0,"t":"この能力は、自分の魔力ゾーンのカードが、相手の魔力ゾーンのカードより多いなら発動しない。魔力ゾーンに置かれたとき、自分の手札か自分の墓地のマリョク1つを指定して発動できる。そのマリョクを魔力ゾーンに置く。","lg":"遺業能力：魔力化","lk":"maryokuka"},"カルドロン":{"dt":"マリョク","cost":0,"t":"魔力ゾーンに置かれたとき、自分の手札のカード1つを指定して発動できる。「そのカードを墓地に置く」か「そのカードを裏向きで魔力ゾーンに置く」のどちらかを発揮する。\n \nこれが魔力ゾーンにある間、自分の墓地の色すべてを得る。","lg":"遺業能力：魔力化","lk":"maryokuka"},"キャビネット":{"dt":"マリョク","cost":0,"t":"この能力は、これが魔力ゾーンに置かれたときに発動する。自分の山札の上からカード2つを裏のまま魔力ゾーンに置く。","lg":"遺業能力：魔力化（これを裏向きで魔力ゾーンに置く）","lk":"maryokuka"},"アルケミーストーン":{"dt":"マリョク","cost":0,"t":"この能力は魔力ゾーンで効果を発揮する。自分はイジン召喚に際し、色条件を満たしていなくても手札のカードを使える。","lg":"遺業能力：復元（これを魔力ゾーンに置く）","lk":"fukugen"},"プリズム":{"dt":"マリョク","cost":0,"t":"この能力は、これがマリョク配置によって魔力ゾーンに置かれたときに発動する。自分の山札の上からカード1つを墓地に置く。\n \nこの能力は魔力ゾーンで効果を発揮する。これは、自分の墓地の色すべてを得る。","lg":"遺業能力：復元（これを魔力ゾーンに置く）","lk":"fukugen"},"聖人の蹄鉄":{"dt":"マリョク","cost":0,"t":"この能力は魔力ゾーンで効果を発揮する。自分の手札のマホウは、レベルが2だけ増える。","lg":"遺業能力：復元（これを魔力ゾーンに置く）","lk":"fukugen"},"ソリッドビジョンα":{"dt":"マホウ","cost":1,"t":"1ドローする。\n \n赤魔導 - 赤のカードが自分の戦場か自分の魔力ゾーンにあるなら「戦場のハイケイ1つを破壊する」を発揮してもよい。","lg":"遺業能力：冥府発動","lk":"meifu"},"ソリッドビジョンβ":{"dt":"マホウ","cost":1,"t":"1ドローする。\n \n黄魔導 - 黄のカードが自分の戦場か自分の魔力ゾーンにあるなら「墓地のマリョクでないカード1つを山札の上か下に戻す」を発揮してもよい。","lg":"遺業能力：冥府発動","lk":"meifu"},"ソリッドビジョンγ":{"dt":"マホウ","cost":1,"t":"1ドローする。\n \n紫魔導 - 紫のカードが自分の戦場か自分の魔力ゾーンにあるなら「自分の戦場のガーディアン1体を手札に戻す」を発揮してもよい。","lg":"遺業能力：冥府発動","lk":"meifu"},"ソリッドビジョンδ":{"dt":"マホウ","cost":1,"t":"1ドローする。\n \n青魔導 - 青のカードが自分の戦場か自分の魔力ゾーンにあるなら「1ドローして、自分の手札の他のカード2つを墓地に置く」を発揮してもよい。","lg":"遺業能力：冥府発動","lk":"meifu"},"ソリッドビジョンΩ":{"dt":"マホウ","cost":1,"t":"1ドローする。\n \n緑魔導 - 緑のカードが自分の戦場か自分の魔力ゾーンにあるなら「これを裏にして魔力ゾーンに置く」を発揮してもよい。","lg":"遺業能力：冥府発動","lk":"meifu"},"プライド":{"dt":"マホウ","cost":1,"t":"1ドローして、自分の魔力ゾーンの色1つにつき1つ、自分の手札のカードを墓地に置く。","lg":"遺業能力：冥府発動（この能力を発動する）","lk":"meifu"},"ラース":{"dt":"マホウ","cost":5,"t":"自分と相手の戦場のイジンすべてを墓地に置く。それらのカードの遺業能力は発動しない。自分は、このターンに限り「バトルを開始できない」を得る。","lg":"遺業能力：冥府発動（この能力を発動する）","lk":"meifu"},"グラトニー":{"dt":"マホウ","cost":2,"t":"この能力は、自分と相手の戦場で最もレベルが高いカード1つを指定して発動できる（発動の手続）。そのカードを手札に戻す。","lg":"遺業能力：冥府発動（この能力を発動する）","lk":"meifu"},"スロース":{"dt":"マホウ","cost":3,"t":"自分と相手の魔力ゾーンのマリョクすべてを手札に戻す。その後、自分は、このターンに限り「手札を使用できない」を得る。","lg":"遺業能力：冥府発動（この能力を発動する）","lk":"meifu"},"エンビー":{"dt":"マホウ","cost":4,"t":"この能力は、これが手札から墓地に置かれたときにも発動する。自分の手札のカードより相手の手札のカードが多いなら発動できる。自分は、多い分と同じだけドローして、このターンに限り「バトルを開始できない」を得る。","lg":"遺業能力：冥府発動（この能力を発動する）","lk":"meifu"},"グリード":{"dt":"マホウ","cost":6,"t":"この能力は、これが山札から墓地に置かれたときにも発動できる。自分の墓地にマリョクが1つ以上あるなら発動できる。自分の墓地のマリョクの数と同じだけ、自分の山札の上からカードを裏のまま魔力ゾーンに置く。自分の墓地のマリョクすべてを山札に戻してシャッフルする。","lg":"遺業能力：冥府発動（この能力を発動する）","lk":"meifu"}};
       Object.keys(COLORLESS_DETAIL).forEach(function(n){
         const c = CARD[n]; if (!c) return;
         const d = COLORLESS_DETAIL[n];
@@ -2556,6 +2556,7 @@
       }
       function canBlockIjin(sideKey, f){
         if (f.faceDown) return false; // 裏向きの間はブロッカーになれない
+        if (oliveBranchActive() && (CARD[f.name].level || 0) < 5) return false; // オリーブの枝
         if (f.name === "柴田勝家") return false; // これはブロッカーになれない
         if (f.name === "好太王") return false; // 好太王はブロッカーになれない
         if (f.name === "伊達政宗" && !equipsOf(sideKey, f).length) return false; // 伊達政宗：カードを装備していない間はブロッカーになれない
@@ -3235,6 +3236,21 @@
             ret.forEach(function(h){ foe.hand = foe.hand.filter(function(x){ return x.uid !== h.uid; }); foe.deck.push({ uid: h.uid, name: h.name }); });
             await drawCards(foeK, 1);
             log("「クリスタル・パレス」の能力：" + whoName(foeK) + "は手札2枚を山札の下に戻して1ドローした。");
+            renderBattle();
+          }
+        }
+        // ギルデッドグース：相手のエンドフェイズ開始時、持ち主は魔力ゾーンの表向きのこれを発動できる（2ドローして、これを山札の上に戻す）
+        for (const gm of foe.maryoku.filter(function(m){ return m.name === "ギルデッドグース" && m.faceUp; })){
+          if (G.over) return;
+          if (!foe.maryoku.some(function(m){ return m.uid === gm.uid; })) continue; // 処理中に魔力ゾーンを離れていたら対象外
+          let goG = false;
+          if (isHuman(foeK)){ const p = await fxChoose("「ギルデッドグース」の能力", "相手のエンドフェイズ開始時：2ドローして、「ギルデッドグース」を山札の上に戻せる。発動する？", [{ label: "発動する" }, { label: "発動しない" }], foeK); goG = (p === 0); }
+          else goG = foe.hand.length <= 5 && foe.deck.length >= 2; // CPU：手札が少ないときに使う（山札切れ回避のため山札2枚以上）
+          if (goG){
+            foe.maryoku = foe.maryoku.filter(function(m){ return m.uid !== gm.uid; });
+            await drawCards(foeK, 2);
+            foe.deck.unshift({ uid: gm.uid, name: gm.name }); // 山札の上に戻す（ドローの後に戻すので、引いた2枚には含まれない）
+            log("「ギルデッドグース」の能力：" + whoName(foeK) + "は2ドローして、「ギルデッドグース」を山札の上に戻した。");
             renderBattle();
           }
         }
@@ -4135,6 +4151,19 @@ renderBattle();
           const owner = G[r.sideKey];
           const kind = legacyKind(r.name);
           if (!kind) continue;
+          // グリード：山札から墓地に置かれたときにも発動できる（自分の墓地にマリョクが1つ以上あるなら）
+          if (r.name === "グリード"){
+            if (!owner.grave.some(function(g){ return g.uid === r.uid; })) continue;
+            if (graveAbilitiesLost(r.sideKey)) continue; // モーツァルト：相手の墓地のカードは能力すべてを失う
+            if (!owner.grave.some(function(g){ return isMaryokuCard(CARD[g.name]); })) continue;
+            let useG = !isHuman(r.sideKey);
+            if (isHuman(r.sideKey)){
+              const p = await fxChoose("「グリード」の能力", "山札から墓地に置かれた「グリード」の能力を発動できる。自分の墓地のマリョクの数と同じだけ、山札の上から裏のまま魔力ゾーンに置き、墓地のマリョクすべてを山札に戻す。発動する？", [{ label: "発動する" }, { label: "発動しない" }], r.sideKey);
+              useG = (p === 0);
+            }
+            if (useG){ await resolveMahouEffect(r.sideKey, "グリード", { uid: r.uid, name: r.name }, true); renderBattle(); }
+            continue;
+          }
           const hasShimen = owner.haikei.some(function(h){ return h.name === "四面楚歌" && !h.faceDown; }) && !haikeiDisabled(r.sideKey);
           // 張角：ターンに1回、自分の「冥府発動」の遺業能力は、戦場でない場所から墓地に置かれたときでも発動する
           const chokaku = kind === "meifu" && owner.field.some(function(f){ return f.name === "張角" && !f.faceDown; }) && owner.chokakuSeq !== G.turnSeq;
@@ -4999,6 +5028,7 @@ renderBattle();
       "ストーンマスク": { st: "ok", legacy: "fukugen", equip: true, note: "装備したときの1ドローは maybeEquip で実装"},
       "ホムンクルス": { st: "ok", note: "メインフェイズ開始時の効果は newMainStarters で実装。冥装（墓地から装備）と装備時の「すべての色を得る」は equipCandidates／effColors で実装"},
       "遁甲盤": { st: "part", legacy: "hand", note: "発動は防御フェイズ中のボタンから（公式のブロックステップ開始時タイミングを簡易化）。水鏡と同じ扱い"},
+      "ギルデッドグース": { st: "ok", legacy: "fukugen", note: "相手のエンドフェイズ開始時に魔力ゾーン（表向き）で発動できる能力（2ドローして山札の上に戻す）は endPhaseTriggers で実装。復元は表向きで魔力ゾーンに置く（activateLegacy の fukugen 分岐）" },
         "レオニダス": { st: "ok", note: "公式テキスト「カードが墓地に30枚以上ある間」を再照合：親鸞・一遍・法然などは「自分の墓地」と明記するのに対し、このカードには「自分の」と書かれていないため、両者の墓地の合計で判定する（即応・モータル付与は hasKwEff で処理）",
           onSummon: async function(k, inst){
             const milled = millCards(foeKeyOf(k), 5);
@@ -5345,7 +5375,12 @@ renderBattle();
         const sd = G[k];
         if (sd.field.some(function(f){ return !f.faceDown && effColors(k, f).indexOf(ch) >= 0; })) return true;
         if (sd.haikei.some(function(h){ return !h.faceDown && ((CARD[h.name].color || "").indexOf(ch) >= 0 || (h.name === "三層の舎利殿" && "赤青緑".indexOf(ch) >= 0 && !haikeiDisabled(k))); })) return true; // 三層の舎利殿は「色：赤 青 緑」を得る（能力で得る色は官兵衛で失われる）
-        return sd.maryoku.some(function(m){ return m.faceUp && sideCardColor(sd, m.name).indexOf(ch) >= 0; });
+        return sd.maryoku.some(function(m){
+          if (!m.faceUp) return false;
+          if (maryokuInstColor(sd, m).indexOf(ch) >= 0) return true; // チャルカ：このターン得た色
+          if ((m.name === "カルドロン" || m.name === "プリズム") && sd.grave.some(function(g){ return (sideCardColor(sd, g.name) || "").indexOf(ch) >= 0; })) return true; // 自分の墓地の色すべてを得る
+          return false;
+        });
       }
       // モーツァルト：相手の墓地のカードは能力すべてを失う／リンカン：相手のターンの間、墓地のカードは能力すべてを失う
       function graveAbilitiesLost(k){
@@ -7809,6 +7844,370 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
 "遁甲式木蓮": { st: "part", note: "発動は防御フェイズ中のボタンから（公式のブロックステップ開始時タイミングを簡易化）。水鏡と同じ扱い", legacy: "soshin"}, // 発動は mokurenActivate
 "グリーンサークル": { st: "ok", legacy: "tefuda"}, // レベル-3は canUseCard、裏返しは notifyPlaced
 "歳星のピラー": { st: "ok", legacy: "fukugen"}, // ロック効果は abilitiesBlocked / mahouBlocked / ターン開始時の消耗リストに同名で登録
+/* ---- 第4〜6弾 無色カード（詳細データ未登録だった23種を登録・実装） ---- */
+"チャルカ": { st: "ok", legacy: "maryokuka", note: "選んだ色をこのターン得る効果は onMaryokuPlace で inst.tempColor に記録し、manaInfo／magicColorPresent が参照する",
+onMaryokuPlace: async function(k, inst){
+const G = S.G, sd = G[k];
+const cols = ["赤", "青", "緑", "黄", "紫"];
+let ch = null;
+if (isHuman(k)){
+const pi = await fxChoose("「チャルカ」の能力", "「赤 青 緑 黄 紫」から1つを選ぶ。「チャルカ」は、このターンに限り選んだ色を得る。", cols.map(function(c){ return { label: c }; }), k);
+ch = cols[pi];
+} else {
+ch = (sd.deckColors && sd.deckColors[0]) || "青";
+}
+const m = sd.maryoku.find(function(x){ return x.uid === inst.uid; });
+if (m){ m.tempColor = ch; m.tempColorSeq = G.turnSeq; }
+log("「チャルカ」の能力：" + whoName(k) + "は「" + ch + "」を選んだ。「チャルカ」はこのターン「" + ch + "」を得る。");
+renderBattle();
+}},
+"トランスポーター": { st: "ok", legacy: "draw",
+onMaryokuPlace: async function(k, inst){
+const G = S.G, sd = G[k];
+const cands = sd.hand.filter(function(h){ return CARD[h.name].type === "I" && CARD[h.name].level <= 2; });
+let mode = "draw";
+if (isHuman(k)){
+const opts = [];
+if (cands.length) opts.push({ label: "手札のレベル2以下のイジンを戦場に置く" });
+opts.push({ label: "1ドローする" });
+opts.push({ label: "発動しない" });
+const pi = await fxChoose("「トランスポーター」の能力", "魔力ゾーンに置かれたとき、以下から1つを発動する。", opts, k);
+mode = (pi === opts.length - 1) ? "none" : ((cands.length && pi === 0) ? "summon" : "draw");
+} else {
+mode = (cands.length && sd.field.length < 5) ? "summon" : "draw";
+}
+if (mode === "summon" && cands.length){
+let pick = cands.slice().sort(function(a, b){ return (CARD[b.name].power || 0) - (CARD[a.name].power || 0); })[0];
+if (isHuman(k) && cands.length > 1){
+const opts = cands.map(function(h){ return { label: "「" + h.name + "」を戦場に置く", sub: "Lv" + CARD[h.name].level + " パワー" + CARD[h.name].power }; });
+const pi = await fxChoose("「トランスポーター」の能力", "戦場に置くレベル2以下のイジンを選ぶ。", opts, k);
+pick = cands[pi];
+}
+const hi = sd.hand.findIndex(function(h){ return h.uid === pick.uid; });
+if (hi >= 0){
+const pc = sd.hand.splice(hi, 1)[0];
+const ni = { uid: pc.uid, name: pc.name, sleeping: false, summonedTurn: G.round };
+sd.field.push(ni);
+log("「トランスポーター」の能力：「" + pc.name + "」を手札から戦場に置いた！");
+renderBattle();
+await fireOnSummon(k, ni);
+await notifyPlaced(k, ni, {});
+await maybeEquip(k, ni);
+}
+} else if (mode === "draw"){
+sd.drewByMz = true;
+await drawCards(k, 1);
+log("「トランスポーター」の能力：" + whoName(k) + "は1ドローした。");
+}
+renderBattle();
+}},
+"アセイミー": { st: "ok", legacy: "fukugen",
+onMaryokuPlace: async function(k, inst){
+const G = S.G, sd = G[k];
+const isCircleMz = function(m){ return !m.faceUp && m.uid !== inst.uid && m.name.indexOf("サークル") >= 0 && isMaryokuCard(CARD[m.name]); };
+if (!sd.maryoku.some(isCircleMz)) return;
+let go = !isHuman(k);
+if (isHuman(k)){ const p = await fxChoose("「アセイミー」の能力", "自分の魔力ゾーンの裏の『サークル』マリョクを表にできる。発動する？", [{ label: "発動する" }, { label: "発動しない" }], k); go = (p === 0); }
+if (!go) return;
+const flipped = [];
+if (isHuman(k)){
+while (true){
+const rest = sd.maryoku.filter(isCircleMz);
+if (!rest.length) break;
+const opts = rest.map(function(m){ return { label: "「" + m.name + "」を表にする", sub: "魔力ゾーン Lv" + CARD[m.name].level, img: "back", hl: { side: k, uid: m.uid } }; });
+opts.push({ label: flipped.length ? "終わる" : "やめる", sub: "" });
+const pi = await fxChoose("「アセイミー」の能力", "表にする『サークル』マリョクを選ぶ（1つ以上）。", opts, k);
+if (pi >= rest.length) break;
+rest[pi].faceUp = true; flipped.push(rest[pi]);
+renderBattle();
+}
+} else {
+sd.maryoku.filter(isCircleMz).forEach(function(m){ m.faceUp = true; flipped.push(m); });
+}
+if (flipped.length) log("「アセイミー」の能力：" + flipped.map(function(m){ return "「" + m.name + "」"; }).join("、") + "を表にした。");
+renderBattle();
+}},
+"ホプロン": { st: "part", legacy: "fukugen", equip: true, note: "装備は equipCandidates／EQUIP_SUBS に登録。装備中の破壊防止は processDestruction（バトルの間・能力による破壊のみ。永遠の帝都と同じく発生源の陣営は区別しない）。「戦場を離れない」のうち手札に戻す等の破壊以外の除去は processDestruction を通らないため未対応" },
+"ピクシーダスト": { st: "ok", legacy: "maryokuka",
+onMaryokuPlace: async function(k, inst){
+const G = S.G, sd = G[k], foe = G[foeKeyOf(k)];
+if (sd.maryoku.length > foe.maryoku.length){ log("「ピクシーダスト」の能力：自分の魔力ゾーンのカードの方が多いため、発動しない。", "sys"); return; }
+const cands = [];
+sd.hand.forEach(function(h){ if (isMaryokuCard(CARD[h.name])) cands.push({ src: "hand", inst: h, label: "「" + h.name + "」を魔力ゾーンに置く", sub: "手札 ・ Lv" + CARD[h.name].level, score: function(){ return CARD[h.name].level; } }); });
+sd.grave.forEach(function(g){ if (isMaryokuCard(CARD[g.name])) cands.push({ src: "grave", inst: g, label: "「" + g.name + "」を魔力ゾーンに置く", sub: "墓地 ・ Lv" + CARD[g.name].level, score: function(){ return CARD[g.name].level; } }); });
+if (!cands.length) return;
+let go = !isHuman(k);
+if (isHuman(k)){ const p = await fxChoose("「ピクシーダスト」の能力", "自分の手札か自分の墓地のマリョク1つを魔力ゾーンに置ける。発動する？", [{ label: "発動する" }, { label: "発動しない" }], k); go = (p === 0); }
+if (!go) return;
+const pick = await fxPickOne(k, "「ピクシーダスト」の能力", "魔力ゾーンに置くマリョクを選ぶ。", cands.map(function(c){ return { k: k, kind: "maryoku", inst: c.inst, label: c.label, sub: c.sub, score: c.score, src: c.src }; }));
+if (!pick) return;
+if (pick.src === "hand") sd.hand = sd.hand.filter(function(x){ return x.uid !== pick.inst.uid; });
+else sd.grave = sd.grave.filter(function(x){ return x.uid !== pick.inst.uid; });
+const faceUp = isMaryokuCard(CARD[pick.inst.name]) && !isSetMaryoku(pick.inst.name);
+const ninst = { uid: pick.inst.uid, name: pick.inst.name, faceUp: faceUp };
+sd.maryoku.push(ninst);
+log("「ピクシーダスト」の能力：「" + pick.inst.name + "」を" + (pick.src === "hand" ? "手札" : "墓地") + "から魔力ゾーンに" + (faceUp ? "表向きで" : "裏向きで") + "置いた。");
+renderBattle();
+if (faceUp) await fireOnMaryokuPlace(k, ninst); else await maryokuPlacedWatchers(k, ninst);
+renderBattle();
+}},
+"カルドロン": { st: "ok", legacy: "maryokuka", note: "「自分の墓地の色すべてを得る」は manaInfo／magicColorPresent で実装",
+onMaryokuPlace: async function(k, inst){
+const G = S.G, sd = G[k];
+if (!sd.hand.length) return;
+let go = !isHuman(k);
+if (isHuman(k)){ const p = await fxChoose("「カルドロン」の能力", "自分の手札のカード1つを指定して、「墓地に置く」か「裏向きで魔力ゾーンに置く」かを発揮できる。発動する？", [{ label: "発動する" }, { label: "発動しない" }], k); go = (p === 0); }
+if (!go) return;
+let pick = sd.hand.slice().sort(function(a, b){ return (CARD[a.name].level || 0) - (CARD[b.name].level || 0); })[0];
+if (isHuman(k)){
+const opts = sd.hand.map(function(h){ return { label: "「" + h.name + "」", sub: classOf(CARD[h.name]) + " Lv" + CARD[h.name].level }; });
+const pi = await fxChoose("「カルドロン」の能力", "対象の手札のカードを選ぶ。", opts, k);
+pick = sd.hand[pi];
+}
+let toZone = false;
+if (isHuman(k)){ const p = await fxChoose("「カルドロン」の能力", "「" + pick.name + "」をどうする？", [{ label: "墓地に置く" }, { label: "裏向きで魔力ゾーンに置く" }], k); toZone = (p === 1); }
+else toZone = !isMaryokuCard(CARD[pick.name]) && sd.maryoku.length < 6;
+sd.hand = sd.hand.filter(function(x){ return x.uid !== pick.uid; });
+if (toZone){
+const ninst = { uid: pick.uid, name: pick.name, faceUp: false };
+sd.maryoku.push(ninst);
+log("「カルドロン」の能力：「" + pick.name + "」を裏向きで魔力ゾーンに置いた。");
+renderBattle();
+await maryokuPlacedWatchers(k, ninst);
+} else {
+sd.grave.push({ uid: pick.uid, name: pick.name });
+log("「カルドロン」の能力：「" + pick.name + "」を墓地に置いた。");
+}
+renderBattle();
+}},
+"キャビネット": { st: "ok", legacy: "maryokuka",
+onMaryokuPlace: async function(k, inst){
+const G = S.G, sd = G[k];
+const n = Math.min(2, sd.deck.length);
+if (!n){ log("「キャビネット」の能力：山札が無くて置けなかった。"); return; }
+const placed = [];
+for (let i = 0; i < n; i++){ const c = sd.deck.shift(); const ninst = { uid: c.uid, name: c.name, faceUp: false }; sd.maryoku.push(ninst); placed.push(ninst); }
+log("「キャビネット」の能力：山札の上" + n + "枚を裏のまま魔力ゾーンに置いた。");
+renderBattle();
+for (const ninst of placed) await maryokuPlacedWatchers(k, ninst);
+renderBattle();
+}},
+"アルケミーストーン": { st: "kw", legacy: "fukugen" }, // イジン召喚の色条件の免除は canUseCard で実装
+"プリズム": { st: "ok", legacy: "fukugen", note: "「自分の墓地の色すべてを得る」は manaInfo／magicColorPresent で実装",
+onMaryokuPlace: async function(k, inst){
+const milled = millCards(k, 1);
+if (milled.length) log("「プリズム」の能力：山札の上から「" + milled[0].name + "」を墓地に置いた。");
+renderBattle();
+await checkMilledLegacies();
+}},
+"聖人の蹄鉄": { st: "kw", legacy: "fukugen", note: "「自分の手札のマホウはレベル+2」は常時効果。手札のマホウのレベルを参照する効果は現行エンジンに無いため、実数値への作用点はない（表示・詳細データには公式テキストを登録済み）" },
+"ソリッドビジョンα": { st: "ok", legacy: "meifu",
+cpuUse: function(k, h){ const G = S.G; return G[foeKeyOf(k)].haikei.length > 0 || G[k].hand.length <= 5; },
+mahou: async function(k, inst, viaMeifu){
+const G = S.G;
+await drawCards(k, 1);
+log("「ソリッドビジョンα」：" + whoName(k) + "は1ドローした。");
+if (magicColorPresent(k, "赤")){
+const cands = [];
+["P", "C"].forEach(function(k2){ G[k2].haikei.forEach(function(h){ cands.push({ k: k2, kind: "haikei", inst: h, label: "「" + h.name + "」", sub: whoName(k2) + "のハイケイ Lv" + CARD[h.name].level, score: function(){ return (k2 === k ? -1 : 1) * (CARD[h.name].level || 0); } }); }); });
+if (cands.length) await fxDestroyPick(k, "「ソリッドビジョンα」の赤魔導", "戦場のハイケイ1つを破壊できる。", cands, { optional: true });
+}
+renderBattle();
+}},
+"ソリッドビジョンβ": { st: "ok", legacy: "meifu",
+cpuUse: function(k, h){ const G = S.G; return G[k].grave.some(function(g){ return !isMaryokuCard(CARD[g.name]); }) || G[k].hand.length <= 5; },
+mahou: async function(k, inst, viaMeifu){
+const G = S.G;
+await drawCards(k, 1);
+log("「ソリッドビジョンβ」：" + whoName(k) + "は1ドローした。");
+if (magicColorPresent(k, "黄")){
+const cands = [];
+["P", "C"].forEach(function(k2){ G[k2].grave.forEach(function(g){ if (!isMaryokuCard(CARD[g.name])) cands.push({ k: k2, kind: "grave", inst: g, label: "「" + g.name + "」", sub: whoName(k2) + "の墓地 ・ " + classOf(CARD[g.name]) + " Lv" + CARD[g.name].level, score: function(){ return (k2 === k ? 1 : -1) * (CARD[g.name].level || 0); } }); }); });
+if (cands.length){
+let go = !isHuman(k);
+if (isHuman(k)){ const p = await fxChoose("「ソリッドビジョンβ」の黄魔導", "墓地のマリョクでないカード1つを山札の上か下に戻せる。発揮する？", [{ label: "発揮する" }, { label: "発揮しない" }], k); go = (p === 0); }
+if (go){
+const pick = await fxPickOne(k, "「ソリッドビジョンβ」の黄魔導", "山札に戻すカードを選ぶ。", cands);
+if (pick){
+let toTop = true;
+if (isHuman(k)){ const p = await fxChoose("「ソリッドビジョンβ」の黄魔導", "「" + pick.inst.name + "」を山札の上か下に戻す。", [{ label: "山札の上に戻す" }, { label: "山札の下に戻す" }], k); toTop = (p === 0); }
+const owner = G[pick.k];
+owner.grave = owner.grave.filter(function(g){ return g.uid !== pick.inst.uid; });
+if (toTop) owner.deck.unshift({ uid: pick.inst.uid, name: pick.inst.name }); else owner.deck.push({ uid: pick.inst.uid, name: pick.inst.name });
+log("「ソリッドビジョンβ」の黄魔導：「" + pick.inst.name + "」を" + whoName(pick.k) + "の山札の" + (toTop ? "上" : "下") + "に戻した。");
+await noteReturnedToDeck();
+}
+}
+}
+}
+renderBattle();
+}},
+"ソリッドビジョンγ": { st: "ok", legacy: "meifu",
+cpuUse: function(k, h){ const G = S.G; return G[k].guardians.length > 0 || G[k].hand.length <= 5; },
+mahou: async function(k, inst, viaMeifu){
+const G = S.G, sd = G[k];
+await drawCards(k, 1);
+log("「ソリッドビジョンγ」：" + whoName(k) + "は1ドローした。");
+if (magicColorPresent(k, "紫") && sd.guardians.length){
+let go = !isHuman(k);
+if (isHuman(k)){ const p = await fxChoose("「ソリッドビジョンγ」の紫魔導", "自分の戦場のガーディアン1体を手札に戻せる。発揮する？", [{ label: "発揮する" }, { label: "発揮しない" }], k); go = (p === 0); }
+if (go){
+let g = sd.guardians[0];
+if (isHuman(k) && sd.guardians.length > 1){
+const opts = sd.guardians.map(function(x, i){ return { label: "ガーディアン" + (i + 1) + "を手札に戻す", sub: "左から" + (i + 1) + "番目・裏向きのまま戻す", img: "back", hl: { side: k, uid: x.uid } }; });
+const pick = await fxChoose("「ソリッドビジョンγ」の紫魔導", "手札に戻す自分のガーディアンを選ぶ。", opts, k);
+g = sd.guardians[pick];
+}
+sd.guardians = sd.guardians.filter(function(x){ return x.uid !== g.uid; });
+sd.hand.push({ uid: g.uid, name: g.name });
+log("「ソリッドビジョンγ」の紫魔導：" + whoName(k) + "はガーディアンを手札に戻した。（ガーディアンは裏向きのまま：中身は非公開）");
+}
+}
+renderBattle();
+}},
+"ソリッドビジョンδ": { st: "ok", legacy: "meifu",
+cpuUse: function(k, h){ const G = S.G; return G[k].hand.length <= 4; },
+mahou: async function(k, inst, viaMeifu){
+const G = S.G, sd = G[k];
+await drawCards(k, 1);
+log("「ソリッドビジョンδ」：" + whoName(k) + "は1ドローした。");
+if (magicColorPresent(k, "青")){
+let go = !isHuman(k) && sd.hand.length >= 3;
+if (isHuman(k)){ const p = await fxChoose("「ソリッドビジョンδ」の青魔導", "1ドローして、自分の手札の他のカード2つを墓地に置ける。発揮する？", [{ label: "発揮する" }, { label: "発揮しない" }], k); go = (p === 0); }
+if (go){
+await drawCards(k, 1);
+log("「ソリッドビジョンδ」の青魔導：" + whoName(k) + "は1ドローした。続けて手札を2枚墓地に置く。");
+renderBattle();
+await chooseDiscards(k, 2, "「ソリッドビジョンδ」の青魔導");
+}
+}
+renderBattle();
+}},
+"ソリッドビジョンΩ": { st: "ok", legacy: "meifu",
+cpuUse: function(k, h){ const G = S.G; return G[k].hand.length <= 6; },
+mahou: async function(k, inst, viaMeifu){
+const G = S.G, sd = G[k];
+await drawCards(k, 1);
+log("「ソリッドビジョンΩ」：" + whoName(k) + "は1ドローした。");
+if (magicColorPresent(k, "緑")){
+let go = !isHuman(k);
+if (isHuman(k)){ const p = await fxChoose("「ソリッドビジョンΩ」の緑魔導", "「ソリッドビジョンΩ」を裏にして魔力ゾーンに置ける。発揮する？", [{ label: "発揮する" }, { label: "発揮しない" }], k); go = (p === 0); }
+if (go){
+if (viaMeifu){
+sd.grave = sd.grave.filter(function(g){ return g.uid !== inst.uid; });
+const ninst = { uid: inst.uid, name: inst.name, faceUp: false };
+sd.maryoku.push(ninst);
+log("「ソリッドビジョンΩ」の緑魔導：「ソリッドビジョンΩ」は裏向きで魔力ゾーンに置かれた。");
+renderBattle();
+await maryokuPlacedWatchers(k, ninst);
+} else {
+sd.svOmegaUid = inst.uid; // 手札から使った場合は、使用後の移動処理（playerUseMahou／cpuMahouOne）で魔力ゾーンへ置く
+log("「ソリッドビジョンΩ」の緑魔導：使用後、「ソリッドビジョンΩ」は裏向きで魔力ゾーンに置かれる。");
+}
+}
+}
+renderBattle();
+}},
+"プライド": { st: "ok", legacy: "meifu",
+cpuUse: function(k, h){ const G = S.G; return G[k].hand.length >= 2 && G[k].maryoku.filter(function(m){ return m.faceUp; }).length <= 2; },
+mahou: async function(k, inst, viaMeifu){
+const G = S.G, sd = G[k];
+await drawCards(k, 1);
+const cols = new Set();
+sd.maryoku.forEach(function(m){ if (!m.faceUp) return; const mc = maryokuInstColor(sd, m); for (const ch of mc){ if (ch !== "無" && ch !== "-") cols.add(ch); } });
+log("「プライド」：" + whoName(k) + "は1ドローした。魔力ゾーンの色" + cols.size + "つにつき、手札を" + cols.size + "枚墓地に置く。");
+renderBattle();
+if (cols.size) await chooseDiscards(k, cols.size, "「プライド」の能力");
+renderBattle();
+}},
+"ラース": { st: "ok", legacy: "meifu",
+cpuUse: function(k, h){ const G = S.G; const foeN = G[foeKeyOf(k)].field.length, ownN = G[k].field.length; return foeN > ownN || (foeN >= 3 && ownN <= 1); },
+mahou: async function(k, inst, viaMeifu){
+const G = S.G, sd = G[k];
+const evs = [];
+["P", "C"].forEach(function(k2){ G[k2].field.forEach(function(f){ evs.push({ sideKey: k2, kind: "ijin", uid: f.uid }); }); });
+if (evs.length){
+G.noLegacyKilled = G.noLegacyKilled || new Set();
+evs.forEach(function(ev){ G.noLegacyKilled.add(ev.uid); });
+log("「ラース」！自分と相手の戦場のイジンすべてを墓地に置く（遺業能力は発動しない）！");
+await processDestruction(evs);
+} else log("「ラース」：戦場にイジンはいなかった。");
+sd.noBattleSeq = G.turnSeq;
+log("「ラース」の効果で、" + whoName(k) + "はこのターン「バトルを開始できない」を得た。");
+renderBattle();
+}},
+"グラトニー": { st: "ok", legacy: "meifu",
+cpuUse: function(k, h){ const G = S.G; return G[foeKeyOf(k)].field.some(function(f){ return (CARD[f.name].level || 0) >= 5; }); },
+mahou: async function(k, inst, viaMeifu){
+const G = S.G;
+let mx = -1;
+["P", "C"].forEach(function(k2){ G[k2].field.forEach(function(f){ const lv = CARD[f.name].level || 0; if (lv > mx) mx = lv; }); });
+if (mx < 0){ log("「グラトニー」：戦場にカードがなく、効果は発動しなかった。"); renderBattle(); return; }
+if (ijinReturnBlocked()){ log("「禁制の御殿」の効果で、イジンは能力で手札に戻らない。", "sys"); renderBattle(); return; }
+const cands = [];
+["P", "C"].forEach(function(k2){ G[k2].field.forEach(function(f){ if ((CARD[f.name].level || 0) === mx) cands.push({ k: k2, kind: "ijin", inst: f, label: "「" + f.name + "」を手札に戻す", sub: whoName(k2) + "の戦場 ・ Lv" + mx + " パワー" + effPower(k2, f), score: function(){ return (k2 === k ? -1 : 1) * effPower(k2, f); } }); }); });
+const pick = await fxPickOne(k, "「グラトニー」の能力", "自分と相手の戦場で最もレベルが高いカード（Lv" + mx + "）1つを手札に戻す。", cands);
+if (pick){
+const owner = G[pick.k];
+const fi = owner.field.findIndex(function(x){ return x.uid === pick.inst.uid; });
+if (fi >= 0){
+const rm = owner.field.splice(fi, 1)[0];
+equipsOf(pick.k, rm).slice().forEach(function(e){ returnEquipToZone(pick.k, e.uid); });
+owner.hand.push({ uid: rm.uid, name: rm.name });
+log("「グラトニー」：「" + rm.name + "」は" + whoName(pick.k) + "の手札に戻った。");
+}
+}
+renderBattle();
+}},
+"スロース": { st: "ok", legacy: "meifu",
+cpuUse: function(k, h){ const G = S.G; return G[foeKeyOf(k)].maryoku.filter(function(m){ return isMaryokuCard(CARD[m.name]); }).length >= 2; },
+mahou: async function(k, inst, viaMeifu){
+const G = S.G, sd = G[k];
+let n = 0; const names = [];
+["P", "C"].forEach(function(k2){
+const s2 = G[k2];
+s2.maryoku.slice().forEach(function(m){
+if (!isMaryokuCard(CARD[m.name])) return;
+s2.maryoku = s2.maryoku.filter(function(x){ return x.uid !== m.uid; });
+unequipBlade(k2, m.uid);
+s2.hand.push({ uid: m.uid, name: m.name });
+n++; if (m.faceUp) names.push("「" + m.name + "」");
+});
+});
+log("「スロース」：自分と相手の魔力ゾーンのマリョクすべて（" + n + "つ" + (names.length ? "：" + names.join("、") : "") + "）を手札に戻した。");
+sd.noHandSeq = G.turnSeq;
+log("「スロース」の効果で、" + whoName(k) + "はこのターン「手札を使用できない」を得た。");
+renderBattle();
+}},
+"エンビー": { st: "ok", legacy: "meifu", note: "「手札から墓地に置かれたときにも発動する」は chooseDiscards のフックで実装",
+cpuUse: function(k, h){ const G = S.G; return G[foeKeyOf(k)].hand.length > G[k].hand.length + 1; },
+mahou: async function(k, inst, viaMeifu){
+const G = S.G, sd = G[k], foe = G[foeKeyOf(k)];
+const diff = foe.hand.length - sd.hand.length;
+if (diff <= 0){ log("「エンビー」：相手の手札の方が多くないため、発動しなかった。"); renderBattle(); return; }
+await drawCards(k, diff);
+sd.noBattleSeq = G.turnSeq;
+log("「エンビー」：" + whoName(k) + "は相手の手札の方が多い分（" + diff + "枚）ドローした。このターン「バトルを開始できない」を得た。");
+renderBattle();
+}},
+"グリード": { st: "ok", legacy: "meifu", note: "「山札から墓地に置かれたときにも発動する」は checkMilledLegacies のフックで実装",
+cpuUse: function(k, h){ const G = S.G; return G[k].grave.filter(function(g){ return isMaryokuCard(CARD[g.name]); }).length >= 2; },
+mahou: async function(k, inst, viaMeifu){
+const G = S.G, sd = G[k];
+const mz = sd.grave.filter(function(g){ return isMaryokuCard(CARD[g.name]); });
+if (!mz.length){ log("「グリード」：自分の墓地にマリョクがないため、発動しなかった。"); renderBattle(); return; }
+const n = Math.min(mz.length, sd.deck.length);
+const placed = [];
+for (let i = 0; i < n; i++){ const c = sd.deck.shift(); const ninst = { uid: c.uid, name: c.name, faceUp: false }; sd.maryoku.push(ninst); placed.push(ninst); }
+log("「グリード」：墓地のマリョク" + mz.length + "つと同じだけ、山札の上から" + n + "枚を裏のまま魔力ゾーンに置いた。");
+sd.grave = sd.grave.filter(function(g){ return !isMaryokuCard(CARD[g.name]); });
+mz.forEach(function(g){ sd.deck.push({ uid: g.uid, name: g.name }); });
+shuffle(sd.deck);
+log("「グリード」：自分の墓地のマリョクすべてを山札に戻してシャッフルした。");
+renderBattle();
+for (const ninst of placed) await maryokuPlacedWatchers(k, ninst);
+renderBattle();
+}},
 };
 
       /* 紫：破壊イベントの監視（ジョバンニ敗北条件・渡川の陣・渋沢栄一） */
@@ -10154,15 +10553,27 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
       }
 
       /* ---- mana ---- */
+      // 魔力ゾーンのカード1枚の実効色（チャルカ：置かれたターンに限り、選んだ色を得る）
+      function maryokuInstColor(side, m){
+        if (m.tempColor && S.G && m.tempColorSeq === S.G.turnSeq) return m.tempColor;
+        return sideCardColor(side, m.name);
+      }
       function manaInfo(side){
         let levelSum = 0; const faceColors = [];
         side.maryoku.forEach(function(m){
-          if (m.faceUp){ levelSum += CARD[m.name].level; faceColors.push(sideCardColor(side, m.name)); }
+          if (m.faceUp){ levelSum += CARD[m.name].level; faceColors.push(maryokuInstColor(side, m)); }
           else levelSum += 1;
         });
         // アリエノール・ダキテーヌ：自分の魔力ゾーンのマリョクは「色：赤 青」を得る
         if (side.field && side.field.some(function(f){ return f.name === "アリエノール・ダキテーヌ" && !f.faceDown; }) && faceColors.length){
           faceColors.push("赤", "青");
+        }
+        // カルドロン／プリズム：表向きで魔力ゾーンにある間、自分の墓地の色すべてを得る
+        if (side.grave && side.maryoku.some(function(m){ return m.faceUp && (m.name === "カルドロン" || m.name === "プリズム"); })){
+          side.grave.forEach(function(g){
+            const gc = sideCardColor(side, g.name) || "";
+            for (const ch of gc){ if (ch !== "無" && ch !== "-" && faceColors.indexOf(ch) < 0) faceColors.push(ch); }
+          });
         }
         // フリードリヒ・エンゲルス：自分の魔力ゾーンに『ストーン』マリョクがあるなら魔力レベル+2
         if (side.field && side.field.some(function(f){ return f.name === "フリードリヒ・エンゲルス" && !f.faceDown; }) && side.maryoku.some(function(m){ return isStoneMaryoku(m.name); })){
@@ -10248,6 +10659,10 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         if (S.G && isHaikeiCard(card)){ // 伊能忠敬：ハイケイ使用に際し、色条件を満たしていなくても使える
           const sk3 = (side === S.G.P) ? "P" : "C";
           if (S.G[sk3].field.some(function(f){ return f.name === "伊能忠敬" && !f.faceDown; })) colorOk = true;
+        }
+        if (S.G && card.type === "I"){ // アルケミーストーン：表向きで自分の魔力ゾーンにある間、イジン召喚の色条件を満たしていなくても使える
+          const sk4 = (side === S.G.P) ? "P" : "C";
+          if (S.G[sk4].maryoku.some(function(m){ return m.faceUp && m.name === "アルケミーストーン"; })) colorOk = true;
         }
         if (FX[card.name] && FX[card.name].dynLevel && S.G){
           const foe = (side === S.G.P) ? S.G.C : S.G.P;
@@ -10412,8 +10827,14 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         if (bd.other) s += "・その他の効果" + (bd.other > 0 ? "+" + bd.other : bd.other);
         return s;
       }
+      // オリーブの枝：どちらかの魔力ゾーンに表向きである間、レベル5以上でないイジンはアタッカーにもブロッカーにもなれない
+      function oliveBranchActive(){
+        const G = S.G; if (!G) return false;
+        return ["P", "C"].some(function(k){ return G[k].maryoku.some(function(m){ return m.faceUp && m.name === "オリーブの枝"; }); });
+      }
       function canAttack(f, sideKey){
         if (f.faceDown) return false; // 裏向きの間はアタッカーになれない
+        if (oliveBranchActive() && (CARD[f.name].level || 0) < 5) return false; // オリーブの枝
         if (f.sleeping) return false;
         if (effPower(sideKey, f) < 1) return false;
         if (f.summonedTurn < S.G.round) return true;
@@ -10875,6 +11296,21 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
             if (use){ side.hakkyoSeq = G.turnSeq; await activateLegacy(sideKey, c, "meifu"); renderBattle(); }
           }
         }
+        // エンビー：手札から墓地に置かれたときにも発動する（相手の手札の方が多い分ドローし、このターン「バトルを開始できない」を得る）
+        if (!abilitiesBlocked()){
+          for (const c of dropped){
+            if (c.name !== "エンビー") continue;
+            if (!side.grave.some(function(g){ return g.uid === c.uid; })) continue;
+            if (graveAbilitiesLost(sideKey)) continue; // モーツァルト：相手の墓地のカードは能力すべてを失う
+            if (G[foeKeyOf(sideKey)].hand.length <= side.hand.length) continue;
+            let useE = !isHuman(sideKey);
+            if (isHuman(sideKey)){
+              const p = await fxChoose("「エンビー」の能力", "手札から墓地に置かれた「エンビー」の能力を発動できる。相手の手札の方が多い分だけドローする。発動する？", [{ label: "発動する" }, { label: "発動しない" }], sideKey);
+              useE = (p === 0);
+            }
+            if (useE){ await resolveMahouEffect(sideKey, "エンビー", c, true); renderBattle(); }
+          }
+        }
         // 緒方洪庵：能力によって手札から墓地にイジンが置かれるたび、そのプレイヤーは1ドローする
         if (dropped.length && !abilitiesBlocked()){
           const ijinDrops = dropped.filter(function(c){ return CARD[c.name] && CARD[c.name].type === "I"; }).length;
@@ -10961,6 +11397,17 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           if (G[ev.sideKey].field.some(function(f){ return f.name === "行基" && !f.faceDown; })){
             log("「行基」の能力：自分の戦場のハイケイは破壊されない！");
             events.splice(gi, 1);
+          }
+        }
+        // ホプロン（装備）：バトルの間、自分の戦場のイジンは相手の能力によって破壊されない（バトルによる破壊は防げない。バトル破壊は calloutDone=true で区別。発生源の陣営は永遠の帝都と同様に区別しない）
+        if (!calloutDone && G.attackers && G.attackers.length){
+          for (let hi = events.length - 1; hi >= 0; hi--){
+            const ev = events[hi];
+            if (ev.kind !== "ijin") continue;
+            if (G[ev.sideKey].field.some(function(f){ return equipsOf(ev.sideKey, f).some(function(e){ return e.name === "ホプロン"; }); })){
+              log("「ホプロン」の装備効果：バトルの間、自分の戦場のイジンは相手の能力によって破壊されない！");
+              events.splice(hi, 1);
+            }
           }
         }
         // 永遠の帝都：自分の『ブロック+』能力を持つイジンとガーディアンは「能力によって破壊されない」（バトルによる破壊は防げない。バトル破壊は calloutDone=true で区別）
@@ -11219,6 +11666,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           const kind = legacyKind(d.inst.name);
           if (!kind) continue;
           if (G.drainKilled && G.drainKilled.has(d.inst.uid)){ log("ドレインの効果で「" + d.inst.name + "」の遺業能力は発動しない。", "sys"); continue; }
+          if (G.noLegacyKilled && G.noLegacyKilled.has(d.inst.uid)){ log("「ラース」の効果で「" + d.inst.name + "」の遺業能力は発動しない。", "sys"); continue; }
           const ariKey = foeKeyOf(d.sideKey);
           if (kind !== "meifu" && G.turn === ariKey && G[ariKey].field.some(function(f){ return f.name === "アリストテレス"; })){ log("「アリストテレス」の効果で「" + d.inst.name + "」の遺業能力は発動しない。", "sys"); continue; }
           if (blocked){ log("太白のピラーの効果で「" + d.inst.name + "」の遺業能力は発動できない。", "sys"); continue; }
@@ -11643,6 +12091,13 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
             await drawCards(sideKey, 1);
             log("「日野富子」の能力：1ドローした。");
           }
+          renderBattle();
+        }
+        // ハースストーン：表向きで自分の魔力ゾーンにある間、『ストーン』マリョクが自分の魔力ゾーンに置かれるたび、1ドローする
+        if (isStoneMaryoku(inst.name) && sd.maryoku.some(function(m){ return m.faceUp && m.name === "ハースストーン"; })){
+          sd.drewByMz = true;
+          await drawCards(sideKey, 1);
+          log("「ハースストーン」の能力：『ストーン』マリョクが魔力ゾーンに置かれたので、1ドローした。");
           renderBattle();
         }
         // エリザベス1世：カードが自分の魔力ゾーンに裏向きで置かれるたび、1ドローする
@@ -12405,7 +12860,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         "アイスソード": "ブロック+2000", "羅針盤": "破壊されるとき、魔力ゾーンのマリョク1つを墓地に置いて破壊を免れる",
         "ウッドスタッフ": "パワー+1000", "万葉集": "自分の魔力ゾーンの合計レベル+2", "髭切": "特性：剣術 アタック+1000",
         "シルククローク": "色：黄を得る／自分のイジンの色の種類1つにつきパワー+500", "ダンダラ羽織": "特性：志願／自分のガーディアンがない間、即応とダブルプレッシャー",
-        "ストーンマスク": "装備したとき1ドロー", "安宅船": "これをアタッカーに選ぶ限り、寝ているイジンもアタッカーに選べる",
+        "ストーンマスク": "装備したとき1ドロー", "ホプロン": "バトルの間、自分の戦場のイジンは相手の能力で破壊されず、戦場を離れない", "安宅船": "これをアタッカーに選ぶ限り、寝ているイジンもアタッカーに選べる",
         "ガレオン船": "これがアタッカーになったとき、墓地のレベル3以下のイジンを戦場に置ける",
         "黒船": "これがアタッカーになったとき、自分のガーディアンと相手のガーディアンを手札に戻せる",
         "蒸気機関車": "即応を得る", "ホムンクルス": "すべての色を得る", "マザーグース": "特性：音楽を得る",
@@ -12420,7 +12875,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         side.maryoku.forEach(function(m){
           if (!m.faceUp) return;
           const n = m.name;
-          if (n === "ブラックブレイド" || n === "ファイアソード" || n === "髭切" || n === "アイスソード" || n === "ウッドスタッフ" || n === "シルククローク" || n === "ダンダラ羽織" || n === "ストーンマスク") out.push({ uid: m.uid, name: n, from: "maryoku" });
+          if (n === "ブラックブレイド" || n === "ファイアソード" || n === "髭切" || n === "アイスソード" || n === "ウッドスタッフ" || n === "シルククローク" || n === "ダンダラ羽織" || n === "ストーンマスク" || n === "ホプロン") out.push({ uid: m.uid, name: n, from: "maryoku" });
           else if (n === "羅針盤" && hasVoyage(ijin)) out.push({ uid: m.uid, name: n, from: "maryoku" });
           else if (n === "万葉集" && hasKeyword(ijin.name, "執筆")) out.push({ uid: m.uid, name: n, from: "maryoku" });
           else if (n === "安宅船" && (col.indexOf("赤") >= 0 || col.indexOf("黄") >= 0)) out.push({ uid: m.uid, name: n, from: "maryoku" });
@@ -12537,7 +12992,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         side.field.forEach(function(f){ if (f.faceDown){ f.faceDown = false; log("「" + f.name + "」は表向きに戻った。", "sys"); } });
         side.haikei.forEach(function(h){ if (h.faceDown){ h.faceDown = false; log("ハイケイ「" + h.name + "」は表向きに戻った。", "sys"); } });
         // 太白のピラーの消耗（自分のスタートフェイズに裏向きになる）
-        side.maryoku.forEach(function(m){ if (m.faceUp && (m.name === "太白のピラー" || m.name === "熒惑のピラー" || m.name === "鎮星のピラー" || m.name === "辰星のピラー" || m.name === "歳星のピラー")){ m.faceUp = false; log("「" + m.name + "」が消耗で裏向きになった。", "sys"); } });
+        side.maryoku.forEach(function(m){ if (m.faceUp && (m.name === "太白のピラー" || m.name === "熒惑のピラー" || m.name === "鎮星のピラー" || m.name === "辰星のピラー" || m.name === "歳星のピラー" || m.name === "オリーブの枝")){ m.faceUp = false; log("「" + m.name + "」が消耗で裏向きになった。", "sys"); } });
         G.P.kogetsuUsed = false; G.C.kogetsuUsed = false;
         G.P.drewByMz = false; G.C.drewByMz = false;
         ["P","C"].forEach(function(k2){ G[k2].field.forEach(function(f){ delete f.ubTemp; delete f.ubPowTemp; delete f.mortalUsed; delete f.soshinCancelled; delete f.tempPow; delete f.indTemp; delete f.noStandTurns; }); });
@@ -12603,7 +13058,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         if (wokeGreenC > 0){ await drawCards("C", wokeGreenC); log("「劉備」の能力：CPUの緑のイジンが起きたので、" + wokeGreenC + "ドローした。"); }
         C.field.forEach(function(f){ if (f.faceDown){ f.faceDown = false; log("CPUの「" + f.name + "」は表向きに戻った。", "sys"); } });
         C.haikei.forEach(function(h){ if (h.faceDown){ h.faceDown = false; } });
-        C.maryoku.forEach(function(m){ if (m.faceUp && (m.name === "太白のピラー" || m.name === "熒惑のピラー" || m.name === "鎮星のピラー" || m.name === "辰星のピラー" || m.name === "歳星のピラー")){ m.faceUp = false; log("CPUの「" + m.name + "」が消耗で裏向きになった。", "sys"); } });
+        C.maryoku.forEach(function(m){ if (m.faceUp && (m.name === "太白のピラー" || m.name === "熒惑のピラー" || m.name === "鎮星のピラー" || m.name === "辰星のピラー" || m.name === "歳星のピラー" || m.name === "オリーブの枝")){ m.faceUp = false; log("CPUの「" + m.name + "」が消耗で裏向きになった。", "sys"); } });
         G.P.kogetsuUsed = false; G.C.kogetsuUsed = false;
         G.P.drewByMz = false; G.C.drewByMz = false;
         ["P","C"].forEach(function(k2){ G[k2].field.forEach(function(f){ delete f.ubTemp; delete f.ubPowTemp; delete f.mortalUsed; delete f.soshinCancelled; delete f.tempPow; delete f.indTemp; delete f.noStandTurns; }); });
@@ -12644,7 +13099,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         // 1) maryoku placement（配置権の回数まで）
         //    マリョク種別のカードを持っているときは必ず表向きで置く（レベルの高い順・ピラー系は最後）。
         //    裏向き配置はレベル確保のため（数ターンで届く見込みがあるとき。達人は序盤の積み増しもする）。
-        while (C.maryokuRights > 0 && C.hand.length){
+        while (C.maryokuRights > 0 && C.hand.length && C.noHandSeq !== G.turnSeq){ // スロース：手札を使用できない間は配置しない
           if (S.cpuLevel === "novice" && Math.random() < 0.15) break; // 見習い：たまに配置自体を忘れる
           // 地上の紫微垣：ターン1回、墓地のマリョクを表向きで置ける
           if (C.shihekiSeq !== G.turnSeq && (C.haikei.some(function(h){ return h.name === "地上の紫微垣" && !h.faceDown; }) || C.grave.some(function(g){ return g.name === "地上の紫微垣"; }))){
@@ -12816,7 +13271,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         // 2) haikei placement
         for (const h of C.hand.slice()){
           const c = CARD[h.name];
-          if (isHaikeiCard(c) && canUseCard(C, c).ok && !socratesBlocked("C")){
+          if (isHaikeiCard(c) && canUseCard(C, c).ok && !socratesBlocked("C") && C.noHandSeq !== G.turnSeq){
             if (cpuIsMasterPlus()){
               // 達人（ブログ研究：ゼンロス／やた）：ハイケイはコストが掛からないので出しがちだが、
               // 必要分だけ置き、余分は手札に「がめる」（張り直し・捨て札・魔力コスト用）
@@ -12845,6 +13300,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         // マホウ1枚の使用処理（3.5の本パスと、新達人の召喚前パスで共用する）
         const cpuMahouOne = async function(h){
           if (G.over) return;
+          if (C.noHandSeq === G.turnSeq) return; // スロース：このターンは手札を使用できない
           const c = CARD[h.name];
           if (!isMahouCard(c) || mahouBlocked("C") || C.noMahouSeq === G.turnSeq || socratesBlocked("C")) return;
           if (S.cpuLevel === "novice" && Math.random() < 0.25) return; // 見習い：マホウを使い忘れることがある
@@ -12939,7 +13395,16 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
           renderBattle(); await wait(2200);
           await resolveMahouEffect("C", h.name, h, false);
           noteSpellHaiUse("C");
-          C.grave.push(["パイロオーラ", "ジオオーラ", "エアロオーラ", "ハイドロオーラ", "クロロオーラ"].indexOf(h.name) >= 0 ? { uid: h.uid, name: h.name, meisou: true } : { uid: h.uid, name: h.name });
+          if (h.name === "ソリッドビジョンΩ" && C.svOmegaUid === h.uid){
+            C.svOmegaUid = 0;
+            const ninstOC = { uid: h.uid, name: h.name, faceUp: false };
+            C.maryoku.push(ninstOC);
+            log("「ソリッドビジョンΩ」の緑魔導：CPUの「ソリッドビジョンΩ」は墓地ではなく、裏向きで魔力ゾーンに置かれた。");
+            renderBattle();
+            await maryokuPlacedWatchers("C", ninstOC);
+          } else {
+            C.grave.push(["パイロオーラ", "ジオオーラ", "エアロオーラ", "ハイドロオーラ", "クロロオーラ"].indexOf(h.name) >= 0 ? { uid: h.uid, name: h.name, meisou: true } : { uid: h.uid, name: h.name });
+          }
           renderBattle(); await wait(1200);
         };
         // 2.5) 新達人の召喚前パス（コンボ手順）：召喚の判断の前に「情報を増やす・土台を肥やす」
@@ -12967,6 +13432,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         }
         // 3) summon strongest usable ijin（召喚権の回数まで）
         while (true){
+          if (C.noHandSeq === G.turnSeq) break; // スロース：このターンは手札を使用できない
           let cand = null, candFree = false;
           const usable = [];
           C.hand.forEach(function(h){
@@ -14022,6 +14488,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         const G = S.G, k = G.turn, P = G[k];
         const idx = P.hand.findIndex(function(h){ return h.uid === uid; });
         if (idx < 0 || P.maryokuRights <= 0) return;
+        if (P.noHandSeq === G.turnSeq){ log("「スロース」の効果で、このターンは手札を使用できない。", "sys"); return; }
         const card = P.hand[idx];
         const faceUp = isMaryokuCard(CARD[card.name]) && !isSetMaryoku(card.name); // 遁甲式は裏向きで置く（表にして発動する効果のため）
         // エカチェリーナ2世：自分の魔力ゾーンにマリョクが3つ以上ある間、相手は表向きでマリョク配置できない
@@ -14044,6 +14511,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         const G = S.G, k = G.turn, P = G[k];
         const idx = P.hand.findIndex(function(h){ return h.uid === uid; });
         if (idx < 0) return;
+        if (P.noHandSeq === G.turnSeq){ log("「スロース」の効果で、このターンは手札を使用できない。", "sys"); return; }
         const freeS = freeSummonFor(k, CARD[P.hand[idx].name]);
         if (P.summonRights <= 0 && !freeS) return;
         // 召喚時のレベル低下：葛飾応為（手札のハイケイを墓地に置く）／劉備（自分のイジンを3体まで寝かせる）
@@ -14105,6 +14573,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         const G = S.G, P = G[G.turn];
         const idx = P.hand.findIndex(function(h){ return h.uid === uid; });
         if (idx < 0) return;
+        if (P.noHandSeq === G.turnSeq){ log("「スロース」の効果で、このターンは手札を使用できない。", "sys"); return; }
         if (socratesBlocked(G.turn)){ log("「ソクラテス」の効果で、このターンはもうマホウ・ハイケイを使えない。", "sys"); return; }
         // 使用条件（色・魔力レベル・和宮ロック）はボタン判定だけでなく実行側でも確認する
         // （オンライン対戦ではホストが相手の操作を実行するため、ここが最後の砦になる）
@@ -14124,6 +14593,7 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         const idx = P.hand.findIndex(function(h){ return h.uid === uid; });
         if (idx < 0) return;
         if (mahouBlocked(k)) return;
+        if (P.noHandSeq === G.turnSeq){ log("「スロース」の効果で、このターンは手札を使用できない。", "sys"); return; }
         if (P.noMahouSeq === G.turnSeq){ log("「リンボ」の効果で、このターンはマホウを使えない。", "sys"); return; }
         if (socratesBlocked(k)){ log("「ソクラテス」の効果で、このターンはもうマホウ・ハイケイを使えない。", "sys"); return; }
         const card = P.hand[idx], def = CARD[card.name];
@@ -14187,8 +14657,18 @@ log("「ポプリ」の能力：" + whoName(k) + "は1ドローした。");
         }
         // オーラ系マホウは「マホウ使用で墓地に置かれる際、冥装を得た状態で墓地に置かれる」（公式テキスト）
         const meisouUse = ["パイロオーラ", "ジオオーラ", "エアロオーラ", "ハイドロオーラ", "クロロオーラ"].indexOf(card.name) >= 0;
-        P.grave.push(meisouUse ? { uid: card.uid, name: card.name, meisou: true } : { uid: card.uid, name: card.name });
-        if (meisouUse) log("「" + card.name + "」は冥装を得た状態で墓地に置かれた（イジン召喚時に装備できる）。");
+        if (card.name === "ソリッドビジョンΩ" && P.svOmegaUid === card.uid){
+          // 緑魔導：墓地に置かれる代わりに、裏向きで魔力ゾーンに置く
+          P.svOmegaUid = 0;
+          const ninstO = { uid: card.uid, name: card.name, faceUp: false };
+          P.maryoku.push(ninstO);
+          log("「ソリッドビジョンΩ」の緑魔導：「ソリッドビジョンΩ」は墓地ではなく、裏向きで魔力ゾーンに置かれた。");
+          renderBattle();
+          await maryokuPlacedWatchers(k, ninstO);
+        } else {
+          P.grave.push(meisouUse ? { uid: card.uid, name: card.name, meisou: true } : { uid: card.uid, name: card.name });
+          if (meisouUse) log("「" + card.name + "」は冥装を得た状態で墓地に置かれた（イジン召喚時に装備できる）。");
+        }
         renderBattle();
         await checkMilledLegacies();
       }
