@@ -1275,6 +1275,26 @@
         font-family:ui-monospace, Menlo, Consolas, monospace; margin:6px 0 2px;
       }
       .code-msg.err{ color:var(--danger); font-weight:700; }
+
+      /* ---------- バグ報告フォーム ---------- */
+      #overlay-bug .result-card{ border:1px solid rgba(199,164,90,.5); text-align:left; max-height:92vh; max-height:92dvh; overflow-y:auto; }
+      #overlay-bug .result-card h2{ text-align:center; }
+      #overlay-bug .bug-note{ font-size:.8rem; color:var(--ink2); line-height:1.65; margin-bottom:10px; }
+      #overlay-bug #bug-text{ min-height:104px; word-break:normal; font-family:inherit; font-size:.9rem; line-height:1.6; }
+      #overlay-bug .bug-auto-label{ font-size:.72rem; font-weight:700; color:var(--ink2); margin:8px 0 3px; }
+      #overlay-bug .bug-auto{
+        margin:0; max-height:130px; overflow-y:auto; white-space:pre-wrap; word-break:break-word;
+        font-family:ui-monospace, Menlo, Consolas, monospace; font-size:.66rem; line-height:1.55;
+        background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:8px 10px; color:var(--ink2);
+      }
+      #overlay-bug a.big-btn{ display:block; box-sizing:border-box; text-align:center; text-decoration:none; line-height:1.35; }
+      #overlay-bug .code-msg{ margin-top:8px; }
+      /* タイトル画面のバグ報告ボタン：モードボタンの下に控えめに置く */
+      .bug-title-btn{
+        display:block; margin:14px auto 2px; padding:7px 18px; border-radius:999px; cursor:pointer;
+        background:rgba(20,24,38,.55); border:1px solid rgba(199,164,90,.5); color:#e8dfc8;
+        font:inherit; font-size:.78rem; font-weight:700; letter-spacing:.06em;
+      }
       #btn-save-deck:disabled{ opacity:.35; cursor:not-allowed; }
 
       /* ---------- 遊び方（ルール）の折りたたみ ---------- */
@@ -1724,6 +1744,7 @@
           <button class="logo-btn gundan-btn" id="btn-to-gundan" aria-label="軍団編成（保存したデッキを作る・編集する）"><img src="assets/btn_gundan.png" alt="軍団編成" /></button>
           <button class="logo-btn online-btn" id="btn-to-online" aria-label="2人対戦（オンライン）をはじめる"><img src="assets/btn_online.png" alt="オンライン対戦" /></button>
         </div>
+        <button class="bug-title-btn" id="btn-bug-title" type="button">バグ報告</button>
         <div class="panel rules-box">
           <button type="button" class="rules-toggle" id="rules-toggle" aria-expanded="false"><span>遊び方（試作版ルール）</span><span class="rt-arrow" aria-hidden="true">▾</span></button>
           <div id="rules-body" hidden>
@@ -1900,6 +1921,7 @@
           <span class="turn-label" id="turn-label">対戦開始</span>
           <span class="net-pill" id="net-pill" style="display:none;">接続中</span>
           <button class="ghost-btn" id="btn-log">ログ</button>
+          <button class="ghost-btn" id="btn-bug-battle" type="button">バグ報告</button>
           <button class="ghost-btn" id="btn-surrender">投了する</button>
         </div>
 
@@ -2117,6 +2139,23 @@
       </div>
     </div>
 
+    <!-- バグ報告フォーム：報告文＋（対戦中なら）場の状態と対戦ログを自動添付し、
+         ミューズのメールボックス宛てのメールとして送る。メールが使えない人向けにコピーも用意 -->
+    <div class="overlay" id="overlay-bug">
+      <div class="result-card">
+        <h2 class="mincho" style="margin-top:0;">バグ報告</h2>
+        <p class="bug-note">「○○が発動しない」など、見つけた不具合を書いてください。「メールで送る」を押すとメールアプリが開くので、そのまま送信してください。送信するとミューズのメールボックス（yadoso@muse.ai）に届き、ミューズが確認します。</p>
+        <input class="search-in" id="bug-name" type="text" maxlength="30" placeholder="名前（任意）" autocomplete="off" />
+        <textarea class="code-area" id="bug-text" placeholder="例：○○が発動しない" autocomplete="off"></textarea>
+        <p class="bug-auto-label">自動で付く情報（対戦中の場合は場の状態と対戦ログ）</p>
+        <pre class="bug-auto" id="bug-auto"></pre>
+        <a class="big-btn accent" id="btn-bug-mail" href="#">メールで送る</a>
+        <button class="big-btn" id="btn-bug-copy" type="button">報告文をコピー</button>
+        <p class="code-msg" id="bug-msg" style="display:none;"></p>
+        <button class="ghost-btn" id="btn-bug-close" type="button">閉じる</button>
+      </div>
+    </div>
+
     <!-- effect choice modal -->
     <div class="overlay fx-overlay" id="overlay-fx">
       <div class="result-card fx-card">
@@ -2214,7 +2253,7 @@
       (function(){
         "use strict";
         var SPECIAL_DAY = "2026-12-08";
-        var PREVIEW_DEFAULT_ON = false; // true=日付に関係なく常時ON（先行プレビュー） / false=日付判定のみ
+        var PREVIEW_DEFAULT_ON = true; // true=日付に関係なく常時ON（先行プレビュー） / false=日付判定のみ
         var override = null; // null=自動判定 / true・false=5回タップによる手動切替
         function jstToday(){
           try {
@@ -10326,6 +10365,102 @@ renderBattle();
         const ov = $("overlay-log");
         if (ov) ov.classList.remove("on");
       }
+      /* ---- バグ報告 ----
+         見つけた人がその場で報告文を書き、対戦中なら場の状態と対戦ログを自動添付して
+         ミューズのメールボックス（yadoso@muse.ai）宛てのメールで送る。
+         添付するのは公開情報だけ（場のカード名・枚数・ログ）。手札の中身や
+         ガーディアンの中身は含めない（ガーディアンは数だけ）。 */
+      const BUG_MAIL_TO = "yadoso@muse.ai";
+      function bugSideLine(k){
+        const sd = S.G[k];
+        const names = function(arr){ return arr.length ? arr.map(function(c){ return c.name; }).join("、") : "なし"; };
+        const mzUp = sd.maryoku.filter(function(c){ return c.faceUp; }).map(function(c){ return c.name; });
+        const mzDown = sd.maryoku.length - mzUp.length;
+        return whoName(k) + "：イジン[" + names(sd.field) + "] ハイケイ[" + names(sd.haikei) + "]" +
+          " ガーディアン" + sd.guardians.length + "体" +
+          " 魔力[表：" + (mzUp.length ? mzUp.join("、") : "なし") + "／裏：" + mzDown + "枚]" +
+          " 手札" + sd.hand.length + "枚 山札" + sd.deck.length + "枚 墓地" + sd.grave.length + "枚";
+      }
+      function bugContext(maxLog){
+        const G = S.G;
+        if (!G) return "対戦中ではありません（タイトル画面などからの報告）。";
+        let mode;
+        if (S.gameMode === "online") mode = "オンライン対戦";
+        else if (S.gameMode === "2p") mode = "2人対戦";
+        else {
+          mode = "CPU戦（強さ：" + (S.cpuLevel === "master" ? "達人" : (S.cpuLevel === "novice" ? "見習い" : "凡人")) + "）";
+          const de = S.cpuDeckResolved ? jugoDeckEntry(S.cpuDeckResolved) : null;
+          if (de && de.name) mode += " 相手デッキ：「" + de.name + "」";
+          mode += " 自分：" + (S.playerColor || "?") + "デッキ／相手：" + (S.cpuColor || "?") + "デッキ";
+        }
+        const lines = [];
+        lines.push("モード：" + mode);
+        lines.push("進行：" + G.round + "ターン目（" + whoName(G.turn) + "のターン）" + (G.over ? " ※対戦は終了済み" : ""));
+        lines.push(bugSideLine("P"));
+        lines.push(bugSideLine("C"));
+        const logs = G.log.slice(-maxLog);
+        lines.push("対戦ログ（直近" + logs.length + "件／全" + G.log.length + "件）：");
+        logs.forEach(function(en){ lines.push("・" + en.msg); });
+        return lines.join("\n");
+      }
+      function buildBugReport(maxLog){
+        const name = $("bug-name").value.trim();
+        const text = $("bug-text").value.trim();
+        return "【イジンデン】バグ報告\n" +
+          (name ? "報告者：" + name + "\n" : "") +
+          "報告日時：" + new Date().toLocaleString("ja-JP") + "\n\n" +
+          "【報告内容】\n" + (text || "（未記入）") + "\n\n" +
+          "【自動添付：対戦の状況】\n" + bugContext(maxLog);
+      }
+      function syncBugMail(){
+        // メールはURLの長さ制限に配慮し、ログは直近分に絞って全体も上限で切る
+        let body = buildBugReport(15);
+        if (body.length > 1400) body = body.slice(0, 1400) + "\n…（メールでは一部省略されました。全文は「報告文をコピー」で送れます）";
+        $("btn-bug-mail").href = "mailto:" + BUG_MAIL_TO +
+          "?subject=" + encodeURIComponent("【イジンデン】バグ報告") +
+          "&body=" + encodeURIComponent(body);
+      }
+      function openBugReport(){
+        closeLog();
+        $("bug-auto").textContent = bugContext(15);
+        $("bug-msg").style.display = "none";
+        $("btn-bug-copy").textContent = "報告文をコピー";
+        syncBugMail();
+        $("overlay-bug").classList.add("on");
+      }
+      function bugShowMsg(t){
+        const m = $("bug-msg"); m.textContent = t; m.style.display = "";
+      }
+      $("btn-bug-title").addEventListener("click", openBugReport);
+      $("btn-bug-battle").addEventListener("click", openBugReport);
+      $("btn-bug-close").addEventListener("click", function(){ $("overlay-bug").classList.remove("on"); });
+      $("bug-name").addEventListener("input", syncBugMail);
+      $("bug-text").addEventListener("input", syncBugMail);
+      $("btn-bug-mail").addEventListener("click", function(e){
+        if (!$("bug-text").value.trim()){
+          e.preventDefault();
+          bugShowMsg("まず報告内容を書いてください（例：○○が発動しない）。");
+        }
+      });
+      $("btn-bug-copy").addEventListener("click", function(){
+        if (!$("bug-text").value.trim()){ bugShowMsg("まず報告内容を書いてください（例：○○が発動しない）。"); return; }
+        const text = buildBugReport(200); // コピーはログ全件（保持上限200件）を含める
+        const btn = $("btn-bug-copy");
+        function ok(){ btn.textContent = "コピーしました ✓"; bugShowMsg("報告文をコピーしました。LINEやメールに貼り付けて送れます。"); }
+        function fallback(){
+          const ta = document.createElement("textarea");
+          ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          try { ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length); } catch(err){}
+          let done = false;
+          try { done = document.execCommand("copy"); } catch(err){}
+          document.body.removeChild(ta);
+          if (done) ok();
+          else bugShowMsg("自動コピーできませんでした。お手数ですが報告内容を手でコピーしてください。");
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, fallback);
+        else fallback();
+      });
       /* ---- CPU行動ティッカー（CPU戦のみ・最新1件だけを細い1行で表示） ---- */
       function setTicker(t){
         const G = S.G; if (!G) return;
