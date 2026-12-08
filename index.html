@@ -1280,7 +1280,12 @@
       #overlay-bug .result-card{ border:1px solid rgba(199,164,90,.5); text-align:left; max-height:92vh; max-height:92dvh; overflow-y:auto; }
       #overlay-bug .result-card h2{ text-align:center; }
       #overlay-bug .bug-note{ font-size:.8rem; color:var(--ink2); line-height:1.65; margin-bottom:10px; }
-      #overlay-bug #bug-text{ min-height:104px; word-break:normal; font-family:inherit; font-size:.9rem; line-height:1.6; }
+      /* 報告内容がフォームの主役：ラベル付きで名前欄より上に大きく置き、金枠で入力欄だと一目で分かるようにする。
+         font-size:16px はスマホでフォーカス時に画面が勝手にズームしないための下限 */
+      #overlay-bug .bug-label{ display:block; font-size:.92rem; font-weight:800; color:var(--ink); margin:2px 0 5px; }
+      #overlay-bug .bug-label-sub{ font-size:.78rem; font-weight:700; color:var(--ink2); margin-top:12px; }
+      #overlay-bug #bug-text{ min-height:150px; word-break:normal; font-family:inherit; font-size:16px; line-height:1.6; border:2px solid rgba(199,164,90,.85); border-radius:12px; }
+      #overlay-bug #bug-name{ font-size:16px; }
       #overlay-bug .bug-auto-label{ font-size:.72rem; font-weight:700; color:var(--ink2); margin:8px 0 3px; }
       #overlay-bug .bug-auto{
         margin:0; max-height:130px; overflow-y:auto; white-space:pre-wrap; word-break:break-word;
@@ -2144,9 +2149,11 @@
     <div class="overlay" id="overlay-bug">
       <div class="result-card">
         <h2 class="mincho" style="margin-top:0;">バグ報告</h2>
-        <p class="bug-note">「○○が発動しない」など、見つけた不具合を書いてください。「メールで送る」を押すとメールアプリが開くので、そのまま送信してください。送信するとミューズのメールボックス（yadoso@muse.ai）に届き、ミューズが確認します。</p>
+        <p class="bug-note">「○○が発動しない」など、見つけた不具合を下の「報告内容」に書いてください。「メールで送る」を押すとメールアプリが開くので、そのまま送信してください。送信するとミューズのメールボックス（yadoso@muse.ai）に届き、ミューズが確認します。</p>
+        <label class="bug-label" for="bug-text">報告内容</label>
+        <textarea class="code-area" id="bug-text" rows="6" placeholder="例：○○が発動しない" autocomplete="off"></textarea>
+        <label class="bug-label bug-label-sub" for="bug-name">名前（任意）</label>
         <input class="search-in" id="bug-name" type="text" maxlength="30" placeholder="名前（任意）" autocomplete="off" />
-        <textarea class="code-area" id="bug-text" placeholder="例：○○が発動しない" autocomplete="off"></textarea>
         <p class="bug-auto-label">自動で付く情報（対戦中の場合は場の状態と対戦ログ）</p>
         <pre class="bug-auto" id="bug-auto"></pre>
         <a class="big-btn accent" id="btn-bug-mail" href="#">メールで送る</a>
@@ -5967,7 +5974,7 @@ renderBattle();
           }
         }
         // 阿頼耶識：自分のエンドフェイズに、自分のマリョク1つを裏にして相手に手札1枚を捨てさせる
-        if (sd.haikei.some(function(h){ return h.name === "阿頼耶識" && !h.faceDown; }) && foe.hand.length){
+        if (sd.haikei.some(function(h){ return h.name === "阿頼耶識" && !h.faceDown; }) && !haikeiDisabled(k) && foe.hand.length){ // 黒田官兵衛：起きている間は能力すべてを失い、発動確認ダイアログも出ない
           const fu = sd.maryoku.filter(function(m){ return m.faceUp; });
           if (fu.length){
             let go = false;
@@ -10427,6 +10434,9 @@ renderBattle();
         $("btn-bug-copy").textContent = "報告文をコピー";
         syncBugMail();
         $("overlay-bug").classList.add("on");
+        // 前回開いたときに下までスクロールしたままだと報告欄が見えないので、先頭（報告内容）に戻す
+        const bugCard = $("overlay-bug").querySelector(".result-card");
+        if (bugCard) bugCard.scrollTop = 0;
       }
       function bugShowMsg(t){
         const m = $("bug-msg"); m.textContent = t; m.style.display = "";
@@ -13237,7 +13247,7 @@ renderBattle();
         while (C.maryokuRights > 0 && C.hand.length && C.noHandSeq !== G.turnSeq){ // スロース：手札を使用できない間は配置しない
           if (S.cpuLevel === "novice" && Math.random() < 0.15) break; // 見習い：たまに配置自体を忘れる
           // 地上の紫微垣：ターン1回、墓地のマリョクを表向きで置ける
-          if (C.shihekiSeq !== G.turnSeq && (C.haikei.some(function(h){ return h.name === "地上の紫微垣" && !h.faceDown; }) || C.grave.some(function(g){ return g.name === "地上の紫微垣"; }))){
+          if (C.shihekiSeq !== G.turnSeq && (C.haikei.some(function(h){ return h.name === "地上の紫微垣" && !h.faceDown; }) || C.grave.some(function(g){ return g.name === "地上の紫微垣"; })) && (C.grave.some(function(g){ return g.name === "地上の紫微垣"; }) || !haikeiDisabled("C"))){ // 黒田官兵衛：戦場の「地上の紫微垣」は能力すべてを失う（人間側 shiwhekiPrompt と同じ判定。墓地にある場合は戦場の能力ではないので対象外）
             const gm = C.grave.find(function(g){ return isMaryokuCard(CARD[g.name]); });
             if (gm){
               C.shihekiSeq = G.turnSeq;
