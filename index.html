@@ -15885,6 +15885,7 @@ renderBattle();
       function renderBattle(){
         if (S.G && !S.G.over){ sweepEquips("P"); sweepEquips("C"); } // 戦場を離れたイジンの装備は魔力ゾーンへ戻す
         const G = S.G; if (!G) return;
+        if (S.gameMode === "online" && NET.isHost() && NET._pendingActs.length) NET._scheduleDrain();
         syncPcGrave();
         $("cpu-dot").style.background = colorHex(S.cpuColor);
         $("my-dot").style.background = colorHex(S.playerColor);
@@ -16603,7 +16604,7 @@ renderBattle();
         deckAck: null, deckErr: null, foeDeckErr: null,
         first: "host",
         promptSeq: 0, prompts: {},
-        stateTimer: null, defTimer: null, _lastDefSig: "", pendingState: null,
+        stateTimer: null, defTimer: null, _lastDefSig: "", pendingState: null, _pendingActs: [], _drainTimer: null,
         evBuf: [], _prevSent: null, stateQueue: [], _fxBusy: false,
         isHost: function(){ return NET.role === "host"; },
         isGuest: function(){ return NET.role === "guest"; },
@@ -16946,6 +16947,22 @@ renderBattle();
             return;
           }
         },
+        _scheduleDrain: function(){
+          if (NET._drainTimer) return;
+          NET._drainTimer = setTimeout(function(){ NET._drainTimer = null; NET._drainActs(); }, 250);
+        },
+        _drainActs: function(){
+          const G = S.G;
+          if (!NET.isHost() || !G || G.over) { NET._pendingActs = []; return; }
+          if (G.turn !== "C" || G.mode !== "main"){ if (NET._pendingActs.length) NET._scheduleDrain(); return; }
+          while (NET._pendingActs.length){
+            const e = NET._pendingActs.shift();
+            if (e.seq !== (G.turnSeq || 0)) continue; // 前のターンの操作は破棄
+            NET._handleAct(e.msg);
+            if (G.mode !== "main" || G.turn !== "C") break;
+          }
+          if (NET._pendingActs.length) NET._scheduleDrain();
+        },
         _handleAct: function(msg){
           const G = S.G; if (!G || G.over) return;
           const fn = msg.fn, uid = msg.uid;
@@ -16965,7 +16982,13 @@ renderBattle();
         if (fn === "katsu"){ if (G.mode === "defense" && G.defKey === "C") katsuActivate("C", true).then(function(){ renderBattle(); NET.queueState(true); }); return; }
         if (fn === "takano"){ if (G.mode === "defense" && G.defKey === "C") takanoActivate("C").then(function(){ renderBattle(); NET.queueState(true); }); return; }
           if (fn === "resPick"){ if (G.mode === "resolvePick" && G.defKey === "C") resPick(uid); return; }
-          if (G.turn !== "C" || G.mode !== "main") return;
+          if (G.turn !== "C") return;
+          if (G.mode !== "main"){
+            // ターン開始処理（長屋・メインフェイズ開始時効果など）の最中に届いた操作は捨てずに順番待ちにする
+            if (NET._pendingActs.length < 12) NET._pendingActs.push({ msg: msg, seq: G.turnSeq || 0 });
+            NET._scheduleDrain();
+            return;
+          }
           if (fn === "placeMaryoku") playerPlaceMaryoku(uid);
           else if (fn === "summon") playerSummon(uid);
           else if (fn === "placeHaikei") playerPlaceHaikei(uid);
