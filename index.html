@@ -2249,19 +2249,14 @@
       /* ===== 一日限定の特別仕様：2026-12-08（日本時間）にだけ有効 =====
          寿悟の「生まれて13333日」を祝う、その日限りの金バナー＋イントロの金バッジ。
          - 有効条件：日本時間（UTC+9）の日付が 2026-12-08 の間だけ自動で ON。
-         - プレビューフラグ PREVIEW_DEFAULT_ON が true の間は日付に関係なく常時 ON
-           （このSpace版は夫が見ないため先行表示中。GitHub版へ公開する際は false に変えると
-            日付判定だけが効くようになる）。
-         - テスト用プレビュー：URL に ?13333=1 があれば日付に関係なく ON。
-           トップのキービジュアルを素早く5回タップすると ON/OFF を手動で切り替える
-           （手動切替が最優先。ページを開き直すと自動判定に戻る）。
+           それ以外に ON にする手段はない（常時ONフラグ・URLパラメータ・手動切替は
+           2026-12-09 の恒久対応で廃止済み）。
          - OFF のときはバナーもバッジも display:none で、従来と完全に同じ見た目・挙動。
          ゲーム本体の処理には一切触れない独立した仕掛け。 */
       (function(){
         "use strict";
         var SPECIAL_DAY = "2026-12-08";
-        var PREVIEW_DEFAULT_ON = false; // true=日付に関係なく常時ON（先行プレビュー） / false=日付判定のみ
-        var override = null; // null=自動判定 / true・false=5回タップによる手動切替
+        var PREVIEW_DEFAULT_ON = false; // false=日付判定のみ（常時ONは廃止）
         function jstToday(){
           try {
             return new Intl.DateTimeFormat("en-CA", { timeZone:"Asia/Tokyo", year:"numeric", month:"2-digit", day:"2-digit" }).format(new Date());
@@ -2271,35 +2266,15 @@
             return d.getUTCFullYear() + "-" + (m.length < 2 ? "0" + m : m) + "-" + (day.length < 2 ? "0" + day : day);
           }
         }
-        function urlForced(){
-          try { return new URLSearchParams(location.search).get("13333") === "1"; }
-          catch (e) { return /[?&]13333=1(&|$)/.test(location.search || ""); }
-        }
-        function autoOn(){ return PREVIEW_DEFAULT_ON || jstToday() === SPECIAL_DAY || urlForced(); }
+        function autoOn(){ return PREVIEW_DEFAULT_ON || jstToday() === SPECIAL_DAY; }
         function apply(){
-          var on = (override !== null) ? override : autoOn();
+          var on = autoOn();
           document.body.classList.toggle("sp13333-on", on);
           return on;
         }
         apply();
         // 日付の変わり目（0:00のON／24:00のOFF）を開いたままの画面でも拾う
-        setInterval(function(){ if (override === null) apply(); }, 60000);
-        // テスト用プレビュー：キービジュアルを素早く5回タップで ON/OFF 切替
-        var hero = document.querySelector(".title-hero");
-        if (hero) {
-          var taps = [];
-          hero.addEventListener("click", function(){
-            var now = Date.now();
-            taps = taps.filter(function(t){ return now - t < 2500; });
-            taps.push(now);
-            if (taps.length >= 5) {
-              taps = [];
-              var cur = (override !== null) ? override : autoOn();
-              override = !cur;
-              apply();
-            }
-          });
-        }
+        setInterval(function(){ apply(); }, 60000);
       })();
     </script>
     <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
