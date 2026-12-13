@@ -2667,7 +2667,7 @@
           return cands[pick];
         }
         let best = null, bs = -Infinity;
-        cands.forEach(function(c){ if (c.skip) return; const sc = c.score ? c.score() : 0; if (sc > bs){ bs = sc; best = c; } });
+        cands.forEach(function(c){ if (c.skip) return; let sc = c.score ? c.score() : 0; sc = gm2AdjustFxScore(sideKey, c, sc); if (sc > bs){ bs = sc; best = c; } });
         if (best && !isHuman(sideKey)){
           // 難易度で「効果の対象選び」が実際に変わる分岐（2026-12-06の難易度入れ替え後）：
           //   達人(master)＝必ずスコア最大＝最適な対象を選ぶ（新達人は対象評価そのものも後述の読みで補強）
@@ -8580,6 +8580,15 @@ renderBattle();
          難易度はCPU戦でのみ参照され、オンライン・2人戦には一切影響しない。 */
       function cpuIsMasterPlus(){ return S.cpuLevel === "master" || S.cpuLevel === "normal"; }
       function cpuIsGrandmaster(){ return S.cpuLevel === "master"; }
+      /* 達人強化・第2弾（2026-12-13、対戦相手の要望「CPUの操作をより戦術的にして、
+         強さのレベルを上げてください」を受けた強化）。GM2_ON が true のときだけ、
+         達人(master) の思考にレース計算・手札読み・行動順序の最適化・対象の脅威度
+         評価・円形闘技場のガーディアン攻撃などを上乗せする。見習い・凡人の分岐と
+         オンライン・2人戦には一切触れない（各所で gm2() を必ず経由する）。
+         このフラグは自己対戦シミュレーションで強化前／強化後を切り替えて勝率を
+         測るためのもので、通常プレイでは常に true。 */
+      let GM2_ON = true;
+      function gm2(){ return GM2_ON && S.gameMode === "cpu" && S.cpuLevel === "master"; }
 
       const $ = function(id){ return document.getElementById(id); };
       function show(id){
@@ -11382,6 +11391,8 @@ renderBattle();
           const hasFaceMz = side.maryoku.some(function(m){ return m.faceUp; });
           const scored = side.hand.map(function(h, i){
             const c = CARD[h.name];
+            // 達人強化・第2弾：捨て札は保持価値（使えるか・エンジンか・色の起点か）で選ぶ
+            if (gm2() && sideKey === "C") return { i: i, v: gm2HandCardVal(side, h) };
             let v = 0;
             if (isMaryokuCard(c)) v += hasFaceMz ? 30 : 100; // 起点カードは最優先で残す
             if (c.type === "I") v += 20 + (c.power || 0) / 1000;
@@ -13263,6 +13274,39 @@ renderBattle();
               });
               idx = bestIdx;
             }
+            if (gm2() && mzIdxs.length){
+              // 達人強化・第2弾のマリョク配置計画：今開ける札の「価値」と、
+              // 次ターン以降に使いたい札の色条件から逆算して表向き配置の色を選ぶ。
+              // 配置で何も開けず、魔力も色も足りている局面では手札を減らさない。
+              const miB = manaInfo(C);
+              const usableBefore = C.hand.filter(function(h){ return canUseCard(C, CARD[h.name]).ok; }).length;
+              let bestSc = -Infinity, bestI = idx, bestGain = 0;
+              mzIdxs.forEach(function(mi){
+                const mc = CARD[C.hand[mi].name];
+                C.maryoku.push({ uid: -1, name: C.hand[mi].name, faceUp: true });
+                let sc = 0, gain = 0;
+                C.hand.forEach(function(h, i){
+                  if (i === mi) return;
+                  const hc = CARD[h.name];
+                  if (canUseCard(C, hc).ok){ gain++; sc += hc.type === "I" ? 3 + gm2ThreatOf("C", h) / 900 : 2; }
+                  else if (colorMatch(sideCardColor(C, h.name), sideCardColor(C, C.hand[mi].name))
+                      && canUseCard(C, hc).needLevel <= miB.levelSum + 3) sc += 1.6; // 次ターンの色条件
+                });
+                C.maryoku.pop();
+                sc += (mc.level || 0) * (isPillarCard(mc) ? 0.08 : 0.35);
+                if (mc.lk === "fukugen") sc += 0.5;
+                if ((mc.text || "").indexOf("魔力ゾーンに置かれたとき") >= 0) sc += 1.0; // 種・カンテラ等の配置時効果
+                if (C.hand.filter(function(x){ return x.name === C.hand[mi].name; }).length > 1) sc += 0.4;
+                if (sc > bestSc){ bestSc = sc; bestI = mi; bestGain = gain - usableBefore; }
+              });
+              idx = bestI;
+              const colorsCovered = C.hand.every(function(h){
+                return miB.faceColors.some(function(mc2){ return colorMatch(sideCardColor(C, h.name), mc2); });
+              });
+              if (bestGain <= 0 && miB.levelSum >= 8 && C.hand.length <= 4 && colorsCovered
+                  && (CARD[C.hand[idx].name].text || "").indexOf("魔力ゾーンに置かれたとき") < 0
+                  && !C.haikei.some(function(h){ return h.name === "森閑たる離宮" && !h.faceDown; })) break;
+            }
             // 達人：ピラーは次の自ターン開始時に消耗で裏返るため、出したそのターンに
             // 何か（イジン／ハイケイ／マホウ）を出せるようにならない置き方では、
             // 色もレベルも残らず、ただ手札を1枚失うだけになる。ピラーしかマリョク種別が
@@ -13326,6 +13370,7 @@ renderBattle();
                   return true;
                 };
                 const keepVal = function(h){
+                  if (gm2()) return gm2HandCardVal(C, h); // 達人強化・第2弾：保持価値で素材を選ぶ
                   const cc = CARD[h.name];
                   let v = (cc.power || 0) + (cc.text && cc.text.trim() ? 600 : 0) + ((cc.keywords && cc.keywords.length) ? 300 : 0);
                   if (C.hand.filter(function(x){ return x.name === h.name; }).length > 1) v -= 1500; // 重複は真っ先に回す
@@ -13388,8 +13433,12 @@ renderBattle();
           else await maryokuPlacedWatchers("C", inst);
           renderBattle();
         }
-        // 2) haikei placement
-        for (const h of C.hand.slice()){
+        // 2) haikei placement（執筆イジンの召喚後に回す場合があるため関数化。
+        //    達人強化・第2弾以外の難易度では従来どおりこの位置で1回だけ実行される）
+        const cpuHaikeiPass = async function(){
+        const haikeiList = C.hand.slice();
+        if (gm2()) haikeiList.sort(function(a, b){ return gm2HaikeiThreat(b.name) - gm2HaikeiThreat(a.name); });
+        for (const h of haikeiList){
           const c = CARD[h.name];
           if (isHaikeiCard(c) && canUseCard(C, c).ok && !socratesBlocked("C") && C.noHandSeq !== G.turnSeq){
             if (cpuIsMasterPlus()){
@@ -13402,6 +13451,20 @@ renderBattle();
               if (h.name !== "巨大古墳" && C.haikei.some(function(x){ return x.name === h.name; })) continue;
               // 離宮：相手の手札を削れない局面で、自分の手札まで枯らす置き方はしない
               if (h.name === "森閑たる離宮" && G.P.hand.length <= 1 && C.hand.length <= 2) continue;
+              if (gm2()){
+                // 達人強化・第2弾：全体除去（サンダーボルト）が残り得る局面では
+                // 2つ目以降のハイケイを温存し、一掃されても失うものを減らす
+                const shippitsuEngine = C.field.some(function(f){ return hasKeyword(f.name, "執筆") || f.name === "行基"; })
+                  || C.hand.some(function(x){ return hasKeyword(x.name, "執筆") || x.name === "行基"; });
+                if (!shippitsuEngine && C.haikei.length >= 1 && h.name !== "円形闘技場" && h.name !== "森閑たる離宮"
+                    && gm2HandRead().sweeper > 0.35) continue;
+                // 大日本沿海輿地全図は特殊勝利が近いときだけ出す（早出しは除去の的）
+                if (h.name === "大日本沿海輿地全図"){
+                  const distinct = {};
+                  C.haikei.forEach(function(x){ distinct[x.name] = true; });
+                  if (Object.keys(distinct).length < 3) continue;
+                }
+              }
             }
             C.hand = C.hand.filter(function(x){ return x.uid !== h.uid; });
             C.haikei.push({ uid: h.uid, name: h.name, placedTurnSeq: G.turnSeq });
@@ -13417,6 +13480,25 @@ renderBattle();
             renderBattle();
           }
         }
+        };
+        let haikeiDeferred = false, haikeiHeld = false;
+        if (gm2()){
+          // 行動順序の最適化：執筆イジン（ストウ以外）を召喚できるターンは、
+          // ハイケイ配置を召喚の後ろに回して執筆の誘発を拾う。自分のストウが
+          // いる間にハイケイを置くとドローと引き換えにバトルできなくなるため、
+          // アタッカーがいるターンはハイケイ配置自体を温存する。
+          const hasHaikeiUsable = C.hand.some(function(h){ return isHaikeiCard(CARD[h.name]) && canUseCard(C, CARD[h.name]).ok; });
+          const shippitsuSummonable = C.summonRights > 0 && C.hand.some(function(h){
+            return CARD[h.name].type === "I" && hasKeyword(h.name, "執筆")
+              && h.name !== "ハリエット・ビーチャー・ストウ" && canUseCard(C, CARD[h.name]).ok;
+          });
+          const ownStowe = C.field.some(function(f){ return f.name === "ハリエット・ビーチャー・ストウ" && !f.faceDown; });
+          const hasAttackersNow = C.field.some(function(f){ return canAttack(f, "C"); });
+          const raceNow = gm2Race();
+          if (hasHaikeiUsable && ownStowe && hasAttackersNow && raceNow.myAtk > raceNow.foeBlock - 1) haikeiHeld = true;
+          else if (hasHaikeiUsable && shippitsuSummonable) haikeiDeferred = true;
+        }
+        if (!haikeiDeferred && !haikeiHeld) await cpuHaikeiPass();
         // マホウ1枚の使用処理（3.5の本パスと、新達人の召喚前パスで共用する）
         const cpuMahouOne = async function(h){
           if (G.over) return;
@@ -13444,6 +13526,7 @@ renderBattle();
               }
             }
           }
+          if (gm2() && gm2MahouHold(h)) return; // 達人強化・第2弾：期待値に見合わないマホウは温存する
           if (cpuIsGrandmaster()){
             // 新達人のカードの使いどころ：除去・妨害は価値の高い対象がいる時だけ撃ち、
             // ドローは手札が細い時だけ撃つ。無駄打ちを旧達人（現凡人）よりさらに減らす
@@ -13452,7 +13535,10 @@ renderBattle();
             const foeEngineG = G.P.field.some(function(f){ return ["鑑真", "ハリエット・ビーチャー・ストウ", "行基", "ピョートル大帝"].indexOf(f.name) >= 0; });
             const isRemovalG = txG.indexOf("相手") >= 0 && (txG.indexOf("破壊") >= 0 || txG.indexOf("裏返し") >= 0 || txG.indexOf("手札に戻") >= 0 || txG.indexOf("魔力ゾーンに置") >= 0);
             if (isRemovalG && G.P.field.length && foeMaxPow < 3000 && !foeEngineG && !G.P.haikei.length) return; // 小物しかいない盤面に除去を切らない
-            if (txG.indexOf("ドロー") >= 0 && C.hand.length >= 6) return; // ドローは手札5枚以下でだけ（凡人の基準7枚より厳しく温存）
+            // ドローは手札5枚以下でだけ（凡人の基準7枚より厳しく温存）。
+            // 達人強化・第2弾：召喚権が残っていて引いた札を今ターン使える見込みなら手札6〜7枚でも引く
+            if (txG.indexOf("ドロー") >= 0 && C.hand.length >= 6
+                && !(gm2() && C.summonRights > 0 && C.hand.length <= 7)) return;
             // ショーダウンの追加ゲート（公開情報だけから読む）：相手の手札は見えないので、
             // 公開ゾーン（墓地・戦場・ハイケイ・表マリョク）に出た相手カードの平均レベルから
             // 相手の手札合計を推定し、推定ではっきり勝てる時だけ撃つ。自分の手札に
@@ -13539,7 +13625,13 @@ renderBattle();
             const c = CARD[h.name];
             if (!isMahouCard(c)) return -1;
             const tx = c.text || "";
-            if (tx.indexOf("相手の戦場") >= 0) return -1; // 除去・妨害は本パスへ
+            if (tx.indexOf("相手の戦場") >= 0){
+              // 達人強化・第2弾：価値の高い対象への除去は召喚前に撃ち、
+              // ブロッカー／エンジンをどかしてから展開・攻撃の判断をする
+              if (gm2() && ["バレット", "ピースメーカー", "デスペラード", "ロイヤリティ"].indexOf(h.name) < 0
+                  && (tx.indexOf("破壊") >= 0 || tx.indexOf("手札に戻") >= 0 || tx.indexOf("裏にして") >= 0)) return 1.5;
+              return -1; // 除去・妨害は本パスへ
+            }
             if (tx.indexOf("ドロー") >= 0 || tx.indexOf("配置権+1") >= 0 || tx.indexOf("召喚権+1") >= 0) return 1; // ドロー／加速
             return -1;
           };
@@ -13614,6 +13706,40 @@ renderBattle();
                 }
                 // 和宮：相手の手札が多い局面ほどロックの価値が上がる
                 if (u.h.name === "和宮") sc += 120 * G.P.hand.length;
+                if (gm2()){
+                  // 達人強化・第2弾の召喚評価：脅威度・手札読み・レース・召喚時効果の損得
+                  const read2 = gm2HandRead(), race2 = gm2Race();
+                  sc += gm2ThreatOf("C", u.h) * 0.55;
+                  // 執筆イジンは手札のハイケイで誘発できる分だけ価値が上がる
+                  if (hasKeyword(u.h.name, "執筆")) sc += 420 * C.hand.filter(function(x){ return isHaikeiCard(CARD[x.name]) && canUseCard(C, CARD[x.name]).ok; }).length;
+                  // エース／エンジンの出し惜しみ：相手の除去が残り得て盤面で負けていないなら
+                  // 他の召喚候補を先に出し、除去を釣ってから核を出す
+                  const comboReady = (hasKeyword(u.h.name, "執筆") && C.hand.some(function(x){ return isHaikeiCard(CARD[x.name]) && canUseCard(C, CARD[x.name]).ok; }))
+                    || (u.h.name === "足利義政" && C.haikei.some(function(x){ return x.name === "英傑集う大河" && !x.faceDown; }))
+                    || (u.h.name === "姜維" && C.field.filter(function(f){ return (sideCardColor(C, f.name) || "").indexOf("黄") >= 0; }).length >= 3);
+                  if (!comboReady && gm2ThreatOf("C", u.h) >= 1500 && read2.removal > 0.62
+                      && C.field.length >= G.P.field.length && usable.length > 1) sc -= 1500;
+                  // 全体除去が濃い局面での過剰展開は価値ベースで抑える
+                  if (read2.sweeper > 0.4 && gm2FieldVal("C") > gm2FieldVal("P") + 5000) sc -= 900;
+                  // 召喚時効果の損得（道場デッキの核カード）
+                  if (u.h.name === "マリ・キュリー") sc += Math.max(0, G.P.hand.length - C.hand.length) * 700;
+                  if (u.h.name === "メアリー1世") sc += G.P.hand.length >= 3 ? 650 : -300;
+                  if (u.h.name === "衛青") sc += C.field.length <= 2 ? 800 : -500;
+                  if (u.h.name === "楊貴妃") sc += C.field.some(function(f){ return gm2UnitVal("C", f) < 2600; }) ? 500 : -700;
+                  if (u.h.name === "明智光秀") sc += C.guardians.length >= 3 ? 0 : -450;
+                  if (u.h.name === "北条政子"){
+                    const tgt = G.P.field.filter(function(f){ return effPower("P", f) <= effPower("C", u.h) + (C.haikei.some(function(x){ return x.name === "連なる天守閣"; }) ? 1000 : 0); });
+                    sc += tgt.length ? Math.max.apply(null, tgt.map(function(f){ return gm2UnitVal("P", f); })) * 0.55 : -600;
+                  }
+                  if (u.h.name === "ジャン＝ジャック・ルソー"){
+                    const allPow = C.field.concat(G.P.field).map(function(f){ return effPower(C.field.indexOf(f) >= 0 ? "C" : "P", f); });
+                    const topPow = allPow.length ? Math.max.apply(null, allPow) : 0;
+                    const foeTop = G.P.field.some(function(f){ return effPower("P", f) === topPow; });
+                    sc += foeTop && topPow >= 4000 ? 1100 : -800;
+                  }
+                  if (u.h.name === "アイザック・ニュートン") sc += C.hand.length >= 7 ? 900 : -400;
+                  if (race2.stance === "behind" && hasKwEff("C", u.h, "即応")) sc += 500;
+                }
               }
               if (sc > bestScore){ bestScore = sc; cand = u.h; candFree = u.fr; }
             });
@@ -13638,6 +13764,17 @@ renderBattle();
           if (cpuIsGrandmaster() && !candFree && C.field.length >= G.P.field.length + 2 && G.P.hand.length >= 3 && effPower("C", cand) < 3000){
             if (gmThreatInfo().sweeperRisk) break;
           }
+          if (gm2() && !candFree){
+            // 達人強化・第2弾：核カード単独の出し惜しみと、価値ベースの過剰展開抑制。
+            // 盤面でリードし相手の除去／全体除去が濃い局面では、召喚権を捨ててでも
+            // 核を手札に残し、除去を撃たれた後の再展開の種にする（劣勢時は止めない）。
+            const read3 = gm2HandRead(), race3 = gm2Race();
+            const candThreat = gm2ThreatOf("C", cand);
+            if (race3.stance !== "behind" && C.field.length >= G.P.field.length + 2
+                && candThreat >= 1700 && read3.removal > 0.78 && !hasKwEff("C", cand, "即応")) break;
+            if (race3.stance === "ahead" && read3.sweeper > 0.45
+                && gm2FieldVal("C") > gm2FieldVal("P") + 7000 && effPower("C", cand) < 4500) break;
+          }
           C.hand = C.hand.filter(function(h){ return h.uid !== cand.uid; });
           const ni = { uid: cand.uid, name: cand.name, sleeping: false, summonedTurn: G.round };
           C.field.push(ni);
@@ -13655,8 +13792,11 @@ renderBattle();
           await maybeEquip("C", ni);
           renderBattle();
         }
+        if (haikeiDeferred) await cpuHaikeiPass(); // 執筆イジンの召喚後にハイケイを置いて誘発を拾う
         // 3.5) mahou 本パス（召喚の後に残りのマホウを使う。処理本体は cpuMahouOne）
-        for (const h of C.hand.slice()){
+        const mahouList = C.hand.slice();
+        if (gm2()) mahouList.sort(function(a, b){ return gm2MahouOrder(a) - gm2MahouOrder(b); });
+        for (const h of mahouList){
           if (G.over) break;
           await cpuMahouOne(h);
         }
@@ -13668,6 +13808,17 @@ renderBattle();
           C.field.forEach(function(f){ if (f.sleeping && !f.faceDown && effPower("C", f) >= 1 && (f.summonedTurn < G.round || hasKwEff("C", f, "即応")) && !attackers.some(function(a){ return a.uid === f.uid; })) attackers.push(f); });
         }
         if (C.noBattleSeq === G.turnSeq) attackers = []; // ラ・コロール：このターンはバトルできない
+        // 達人強化・第2弾：円形闘技場があるターンは、ガーディアンもパワー3000の
+        // イジンとしてアタッカー候補に入れる（従来CPUは闘技場攻撃を使えなかった）。
+        // 選ばれなかったガーディアンは攻撃宣言前に元へ戻す。
+        if (gm2() && C.noBattleSeq !== G.turnSeq && arenaActive("C")){
+          C.guardians.filter(function(g){ return !g.sleeping; }).slice().forEach(function(g){
+            C.guardians = C.guardians.filter(function(x){ return x.uid !== g.uid; });
+            const ni = { uid: g.uid, name: g.name, sleeping: false, summonedTurn: G.round - 1, arena: true };
+            C.field.push(ni);
+            attackers.push(ni);
+          });
+        }
         if (S.cpuLevel === "novice" && attackers.length && Math.random() < 0.3){
           attackers = attackers.filter(function(){ return Math.random() < 0.6; }); // 見習い：たまに攻撃をためらう
         }
@@ -13675,7 +13826,9 @@ renderBattle();
           // 凡人＝旧達人の攻撃原則、新達人＝相手の返しまで読む精密版で宣言するイジンを選ぶ
           attackers = cpuIsGrandmaster() ? grandmasterPickAttackers(attackers) : masterPickAttackers(attackers);
         }
+        if (gm2()) gm2ArenaRevertExcept(attackers);
         if (attackers.length && !G.over){
+          if (attackers.some(function(f){ return f.arena; })) log("「円形闘技場」の効果：CPUのガーディアンがパワー3000のイジンとしてアタッカーになった！");
           attackers.forEach(function(f){ f.sleeping = true; });
           await greenSleepCheck(); // 徳川斉昭の見守り（イジンが寝たとき）
           G.declaredAttackers = attackers.length;
@@ -13689,12 +13842,13 @@ renderBattle();
             if (!abilitiesBlocked() && !abilitiesLost("C", atk)) await equipAttackerEffects("C", atk);
             if (hasVoyage(atk) && !abilitiesBlocked()) await greenVoyageWatchers(); // 緑の航海見守り（角倉了以／阿倍仲麻呂）
             if (G.over) return;
-            if (G.endTurnAfter){ G.endTurnAfter = false; G.battleInterrupt = false; log("バトルは中断され、CPUのターンは終了する。", "sys"); endCpuTurn(); return; }
+            if (G.endTurnAfter){ G.endTurnAfter = false; G.battleInterrupt = false; log("バトルは中断され、CPUのターンは終了する。", "sys"); arenaRevert("C"); endCpuTurn(); return; }
           }
           await attackDeclaredWatchers("C", attackers);
           attackers = await attackDeclarationExtras("C", attackers);
           attackers = attackers.filter(function(f){ return C.field.some(function(x){ return x.uid === f.uid; }); });
-          if (!attackers.length){ endCpuTurn(); return; }
+          if (gm2()) gm2ArenaRevertExcept(attackers);
+          if (!attackers.length){ arenaRevert("C"); endCpuTurn(); return; }
           attackCallout(attackers);
           // 攻撃するカードが相手側へ少し飛び出して戻る動き（どれが攻撃したか目で追えるように）
           renderBattle();
@@ -14350,6 +14504,269 @@ renderBattle();
         return ({ draw: 1500, maryokuka: 1200, fukugen: 1200, meifu: 1800, kodama: 2000, hankon: 2000, soshin: 1800, tefuda: 1000, hand: 1000, deckUD: 600 })[kind] || 1000;
       }
       function gmIjinVal(pow){ return pow * 0.5 + 2000; }
+      /* ================= 達人強化・第2弾（gm2）の評価基盤 =================
+         ここから下の gm2* は、達人(master) のときだけ gm2() 経由で使われる。
+         相手の手札・山札・裏向きカードの中身は一切見ない。使うのは公開情報
+         （両者の墓地・戦場・ハイケイ・表向きマリョク・手札枚数・魔力レベル）と
+         自分の手札だけ。 */
+      // エンジン／ロック／フィニッシャーの「パワー以外の価値」の上乗せ表。
+      // 道場デッキと達人デッキの核カードを中心に、継続効果の強さで付けている。
+      const GM2_ENGINE = {
+        "ハリエット・ビーチャー・ストウ": 2000, "行基": 2000, "司馬遷": 1800,
+        "清少納言": 1700, "紫式部": 1800, "ジェーン・オースティン": 1700,
+        "和宮": 1800, "黒田官兵衛": 1800, "姜維": 1800, "足利義政": 1800,
+        "ピョートル大帝": 1600, "曹操": 1500, "アイザック・ニュートン": 1500,
+        "ニッコロ・マキャヴェッリ": 1400, "タマル王": 1300, "大伴家持": 1200,
+        "劉備": 1200, "岡田以蔵": 1200, "徳川慶喜": 1100, "クララ・バートン": 1100,
+        "親鸞": 1000, "マリ・キュリー": 1000, "チンギス・ハン": 1000,
+        "長宗我部元親": 900, "カール大帝": 900, "北条政子": 900, "ジャン＝ジャック・ルソー": 900,
+        "高杉晋作": 900, "鑑真": 800, "衛青": 800, "楊貴妃": 800, "運慶": 800,
+        "メアリー1世": 800, "栄西": 700, "李成桂": 700, "卑弥呼": 600
+      };
+      // イジンの脅威度（パワーに上乗せする分）。対象選び・交換損得・温存判断で共用する
+      function gm2ThreatOf(sideKey, inst){
+        const c = CARD[inst.name]; if (!c || c.type !== "I") return 0;
+        if (inst.faceDown) return 0;
+        let v = GM2_ENGINE[inst.name] || 0;
+        const tx = c.text || "";
+        if (!v && hasKeyword(inst.name, "執筆")) v += 900;
+        if (tx.indexOf("ドロー") >= 0) v += 350;
+        if (tx.indexOf("召喚権+") >= 0) v += 450;
+        if (tx.indexOf("配置権+") >= 0) v += 350;
+        const pr = pressureOf(sideKey, inst);
+        if (pr >= 2) v += 650 * (pr - 1);
+        if (hasKwEff(sideKey, inst, "イジンにブロックされない")) v += 750;
+        if (hasKwEff(sideKey, inst, "モータル")) v += 650;
+        if (hasKwEff(sideKey, inst, "ドレイン")) v += 450;
+        if (hasKwEff(sideKey, inst, "勝鬨")) v += 450;
+        if (hasKwEff(sideKey, inst, "ウォッチャー")) v += 350;
+        if (hasKwEff(sideKey, inst, "即応")) v += 250;
+        if (inst.sleeping) v = Math.round(v * 0.75); // 寝ていても次のターンには起きる
+        return v;
+      }
+      const GM2_HAIKEI = {
+        "円形闘技場": 2400, "森閑たる離宮": 2000, "蝦夷共和国": 1800, "英傑集う大河": 1800,
+        "浪士集う長屋": 1500, "落日の王宮": 1500, "阿頼耶識": 1400, "連なる天守閣": 1200,
+        "巨大古墳": 1000, "毘盧遮那仏像": 1000, "黄金時代": 1000, "魔除けの社": 800,
+        "大日本沿海輿地全図": 1600, "冨嶽三十六景": 700, "阿弥陀堂": 700
+      };
+      function gm2HaikeiThreat(name){
+        const c = CARD[name]; if (!c) return 0;
+        let v = GM2_HAIKEI[name] || 500;
+        const tx = c.text || "";
+        if (tx.indexOf("ドロー") >= 0) v += 400;
+        if (tx.indexOf("執筆") >= 0) v += 300;
+        return v + (c.level || 0) * 60;
+      }
+      // ガーディアン1体を失う価値。残りが少ないほど重い（最後の1体は格別）。
+      // 遺業の期待値ぶんは差し引く（離宮がある間は冥府発動以外発動しない）。
+      function gm2GuardVal(remaining){
+        const base = remaining <= 1 ? 3200 : (remaining === 2 ? 2500 : (remaining === 3 ? 2050 : 1650));
+        return base - (gmRikyuActive() ? 0 : 350);
+      }
+      // イジン1体の総価値（交換損得の物差し）：パワー＋脅威度−遺業の見返り
+      function gm2UnitVal(sideKey, inst){
+        if (inst.arena) return gm2GuardVal(S.G[sideKey].guardians.length + 1);
+        return gmIjinVal(effPower(sideKey, inst)) + gm2ThreatOf(sideKey, inst) - gmLegacyVal(inst.name) * 0.85;
+      }
+      function gm2FieldVal(sideKey){
+        return S.G[sideKey].field.reduce(function(s, f){ return s + gm2UnitVal(sideKey, f); }, 0);
+      }
+      /* レース計算：自分と相手の「あと何ターンで勝てるか」の見積もり。
+         勝ち筋は「ブロックされなかった攻撃1回＝勝利」なので、アタッカー数と
+         ブロッカー数の差がそのまま詰めの速さになる。相手のスタンドは中身が
+         非公開なので、裏向きマリョクの枚数から確率的にだけ数える。 */
+      function gm2Race(){
+        const G = S.G, C = G.C, P = G.P;
+        const arenaN = function(sd){ return sd.haikei.some(function(h){ return h.name === "円形闘技場" && !h.faceDown; }) ? sd.guardians.filter(function(g){ return !g.sleeping; }).length : 0; };
+        const atkN = function(sd){ return sd.field.filter(function(f){ return !f.faceDown && effPower(sd === C ? "C" : "P", f) >= 1; }).length; };
+        const myAtk = atkN(C) + arenaN(C) + 1; // +1 は次の召喚分
+        const foeAtk = atkN(P) + arenaN(P) + 1;
+        const foeStandRisk = P.maryoku.filter(function(m){ return !m.faceUp; }).length >= 2 ? 0.5 : 0;
+        const foeBlock = P.field.filter(function(f){ return canBlockIjin("P", f); }).length
+          + P.guardians.filter(function(g){ return !g.sleeping; }).length + foeStandRisk;
+        const myBlock = C.field.filter(function(f){ return canBlockIjin("C", f); }).length
+          + C.guardians.filter(function(g){ return !g.sleeping; }).length
+          + C.maryoku.filter(function(m){ return standEligible("C", m); }).length;
+        const lethalIn = function(atk, block){ return atk > block ? 1 : (atk === block ? 2 : 2 + (block - atk)); };
+        const myLethal = lethalIn(myAtk, foeBlock), foeLethal = lethalIn(foeAtk, myBlock);
+        return {
+          myAtk: myAtk, foeAtk: foeAtk, myBlock: myBlock, foeBlock: foeBlock,
+          myLethal: myLethal, foeLethal: foeLethal,
+          stance: myLethal < foeLethal ? "ahead" : (myLethal > foeLethal ? "behind" : "even")
+        };
+      }
+      /* 相手の手札読み：公開情報から「除去・全体除去・ショーダウン等が
+         相手の手札に残り得る確率」を推定する。色は公開ゾーンに出たカードから、
+         残り枚数は同名4枚制限と公開済み枚数から、到達可能性は相手の魔力から見る。 */
+      function gm2HandRead(){
+        const G = S.G, P = G.P;
+        const seen = {};
+        ["P", "C"].forEach(function(k){
+          G[k].grave.concat(G[k].field, G[k].haikei).forEach(function(x){ seen[x.name] = (seen[x.name] || 0) + 1; });
+          G[k].maryoku.forEach(function(m){ if (m.faceUp) seen[m.name] = (seen[m.name] || 0) + 1; });
+        });
+        const foeColors = {};
+        P.field.concat(P.haikei, P.grave).forEach(function(x){ (CARD[x.name].color || "").split("").forEach(function(ch){ if (COLORS.indexOf(ch) >= 0) foeColors[ch] = true; }); });
+        P.maryoku.forEach(function(m){ if (m.faceUp) (sideCardColor(P, m.name) || "").split("").forEach(function(ch){ if (COLORS.indexOf(ch) >= 0) foeColors[ch] = true; }); });
+        const foeMana = manaInfo(P).levelSum;
+        const unseenOf = function(names){
+          let n = 0;
+          names.forEach(function(name){
+            const c = CARD[name]; if (!c) return;
+            if (!(c.color || "").split("").some(function(ch){ return foeColors[ch]; })) return;
+            if (foeMana + 2 < (c.level || 0)) return; // 次ターンまでに届かない札は数えない
+            n += Math.max(0, 4 - (seen[name] || 0));
+          });
+          return n;
+        };
+        // 手札に少なくとも1枚ある確率の近似（山札＋手札の残りプールから）
+        const pool = Math.max(8, P.deck.length + P.hand.length);
+        const prob = function(unseen){
+          if (!unseen || !P.hand.length) return 0;
+          return Math.min(0.92, 1 - Math.pow(1 - P.hand.length / pool, unseen));
+        };
+        const removal = prob(unseenOf(["バレット", "ピースメーカー", "デスペラード", "ストーム", "エイジング", "メロウ", "北条政子", "清少納言", "ジャン＝ジャック・ルソー"]));
+        const sweeper = prob(unseenOf(["サンダーボルト", "カタストロフィ"]));
+        const showdown = prob(unseenOf(["ショーダウン"]));
+        return { removal: removal, sweeper: sweeper, showdown: showdown, foeMana: foeMana, foeHand: P.hand.length };
+      }
+      /* 効果の対象選び（fxPickOne）の達人補正：パワーだけで選ばず、エンジン・
+         遺業・キーワードの脅威度で対象を評価する。自分のカードを差し出す場面では
+         脅威度の高いものを守る方向に働く。達人以外・オンライン・2人戦では無効。 */
+      function gm2AdjustFxScore(sideKey, cand, base){
+        if (!gm2() || sideKey !== "C" || !cand || cand.skip || !cand.inst) return base;
+        const G = S.G; if (!G) return base;
+        if (cand.k === "P"){
+          if (cand.kind === "ijin") return base + gm2ThreatOf("P", cand.inst) - gmLegacyVal(cand.inst.name) * 0.5;
+          if (cand.kind === "haikei") return base + 1200 + gm2HaikeiThreat(cand.inst.name);
+          if (cand.kind === "guardian") return base + gm2GuardVal(G.P.guardians.length);
+        } else if (cand.k === "C"){
+          if (cand.kind === "ijin") return base - gm2ThreatOf("C", cand.inst);
+          if (cand.kind === "haikei") return base - 1200 - gm2HaikeiThreat(cand.inst.name);
+          if (cand.kind === "guardian") return base - gm2GuardVal(G.C.guardians.length);
+        }
+        return base;
+      }
+      // 手札のカード1枚の保持価値（捨て札・マリョク裏向き配置の素材選び用）
+      function gm2HandCardVal(side, h){
+        const c = CARD[h.name]; if (!c) return 0;
+        let v = 0;
+        const dup = side.hand.filter(function(x){ return x.name === h.name; }).length;
+        if (dup > 1) v -= 1600;
+        if (isMaryokuCard(c)){
+          const hasFace = side.maryoku.some(function(m){ return m.faceUp; });
+          v += hasFace ? 1500 : 4200; // 色の起点は最優先で残す
+          v += (c.level || 0) * 180;
+          if (c.lk === "fukugen") v += 500;
+          return v;
+        }
+        if (c.type === "I"){
+          v += 900 + (c.power || 0) * 0.55 + gm2ThreatOf(side === S.G.C ? "C" : "P", h);
+          if (canUseCard(side, c).ok) v += 900;
+          return v;
+        }
+        if (isHaikeiCard(c)) return 1100 + gm2HaikeiThreat(h.name) * 0.6;
+        if (isMahouCard(c)){
+          const tx = c.text || "";
+          v += 1000;
+          if (tx.indexOf("ドロー") >= 0) v += 700;
+          if (tx.indexOf("破壊") >= 0 || tx.indexOf("手札に戻") >= 0) v += 800;
+          if (legacyKind(h.name) === "meifu" || c.lk === "meifu") v += 600;
+          if (canUseCard(side, c).ok) v += 500;
+          return v;
+        }
+        return 700;
+      }
+      /* マホウの温存ゲート（達人のみ）：効果の期待値がコスト（魔力・マホウ自体・
+         自分のカードの犠牲）に見合わない撃ち方を止める。cpuUse が無いマホウは
+         従来「使えるなら必ず撃つ」だったため、対象不在のサンダーボルトや
+         自軍が勝っている盤面でのカタストロフィ等が起きていた。 */
+      function gm2MahouHold(h){
+        const G = S.G, C = G.C, P = G.P, name = h.name;
+        const foeBest = P.field.reduce(function(s, f){ return Math.max(s, gm2UnitVal("P", f)); }, 0);
+        const myWeak = C.field.reduce(function(s, f){ return Math.min(s, gm2UnitVal("C", f)); }, Infinity);
+        const race = gm2Race();
+        const lethalSetup = race.myAtk > race.foeBlock - 1; // 1体どかせば詰めに届く
+        switch (name){
+          case "サンダーボルト": {
+            let val = 0;
+            P.field.forEach(function(f){ if (effPower("P", f) <= 4000) val += gm2UnitVal("P", f); });
+            P.haikei.forEach(function(x){ val += 900 + gm2HaikeiThreat(x.name); });
+            return val < 3400 && !lethalSetup;
+          }
+          case "カタストロフィ":
+            return gm2FieldVal("C") >= gm2FieldVal("P") - 1200;
+          case "ストーム": case "エイジング": case "ハリケーン":
+            return !P.field.length || (foeBest < 3300 && !lethalSetup && race.stance !== "behind");
+          case "バレット": case "ピースメーカー":
+            return !P.field.length || (foeBest - myWeak < 700 && !lethalSetup);
+          case "デスペラード":
+            return P.guardians.length > 1 && (gm2GuardVal(P.guardians.length) - myWeak < 900 && !lethalSetup);
+          case "ロイヤリティ":
+            return C.hand.length >= 6;
+          case "スピリットアウェイ": {
+            if (C.guardians.length <= 1) return true;
+            const hasIzo = C.hand.concat(C.field).some(function(x){ return x.name === "岡田以蔵"; });
+            const hasMz = C.hand.some(function(x){ return isMaryokuCard(CARD[x.name]); });
+            return !hasIzo && !hasMz && C.guardians.length <= 2;
+          }
+          case "コーザリティ": {
+            const graveIjin = C.grave.filter(function(g){ return CARD[g.name].type === "I"; });
+            if (!graveIjin.length) return true;
+            const best = graveIjin.reduce(function(s, g){ return Math.max(s, (CARD[g.name].power || 0) + gm2ThreatOf("C", g)); }, 0);
+            return best < 3400 && C.hand.length >= 3;
+          }
+          case "リザレクション": {
+            const graveIjin = C.grave.filter(function(g){ return CARD[g.name].type === "I" && CARD[g.name].level <= 7; });
+            if (!graveIjin.length) return true;
+            const best = graveIjin.reduce(function(s, g){ return Math.max(s, (CARD[g.name].power || 0) + gm2ThreatOf("C", g)); }, 0);
+            return best < 2600 && C.field.length >= P.field.length + 2;
+          }
+          case "テーブルターニング":
+            return P.maryoku.filter(function(m){ return !m.faceUp; }).length < 2;
+          case "メロウ":
+            return !P.field.length || (foeBest < 3600 && !lethalSetup);
+          case "テンペスト":
+            return !P.field.some(function(f){ return f.sleeping; });
+          case "ギャザリング":
+            return C.guardians.length >= 3 || (C.guardians.length === 2 && C.hand.length >= 4);
+          case "ショーダウン": {
+            // 既存のゲートに加え、核カード（エンジン級）を抱えている時は
+            // 負けたときの損失が大きいので、さらに大きなマージンを要求する
+            const hasAce = C.hand.some(function(x){ return gm2ThreatOf("C", x) >= 1600; });
+            if (!hasAce || P.hand.length <= 2) return false;
+            const seenLv = [];
+            P.grave.concat(P.field, P.haikei).forEach(function(x){ if (CARD[x.name]) seenLv.push(CARD[x.name].level || 0); });
+            P.maryoku.forEach(function(m){ if (m.faceUp && CARD[m.name]) seenLv.push(CARD[m.name].level || 0); });
+            const foeAvg = seenLv.length ? seenLv.reduce(function(a, b){ return a + b; }, 0) / seenLv.length : 3;
+            const ownSum = C.hand.reduce(function(a, x){ return a + (CARD[x.name].level || 0); }, 0);
+            return ownSum < foeAvg * P.hand.length + 7;
+          }
+          default:
+            return false;
+        }
+      }
+      // マホウ使用順（達人のみ）：ドローで情報を増やしてから除去、バフは攻撃直前、
+      // 自分のカードを犠牲にするものは最後に回す
+      function gm2MahouOrder(h){
+        const c = CARD[h.name]; const tx = (c && c.text) || "";
+        if (h.name === "スピリットアウェイ") return 0;
+        if (tx.indexOf("ドロー") >= 0 && tx.indexOf("相手の戦場") < 0) return 1;
+        if (["バレット", "ピースメーカー", "デスペラード", "ロイヤリティ"].indexOf(h.name) >= 0) return 4;
+        if (tx.indexOf("相手") >= 0 && (tx.indexOf("破壊") >= 0 || tx.indexOf("手札に戻") >= 0 || tx.indexOf("裏にして") >= 0)) return 2;
+        return 3;
+      }
+      // 円形闘技場でアタッカー候補にしたガーディアンのうち、選ばれなかったものを戻す
+      function gm2ArenaRevertExcept(attackers){
+        const G = S.G, C = G.C;
+        const keep = {};
+        (attackers || []).forEach(function(a){ keep[a.uid] = true; });
+        C.field.filter(function(f){ return f.arena && !keep[f.uid]; }).forEach(function(f){
+          C.field = C.field.filter(function(x){ return x.uid !== f.uid; });
+          C.guardians.push({ uid: f.uid, name: f.name });
+        });
+      }
       // 防御側がアタッカー全員を必要体数ブロックできるかを、二部マッチングで厳密に解く。
       // ブロッカー側の単位は「イジン1体／ガーディアン1体」で、アタッカーごとに
       // pressureOf 体の枠（スロット）を作り、効くブロッカー（effBlockerCount>0）だけを割り当てる
@@ -14381,6 +14798,7 @@ renderBattle();
       // 新達人の攻撃宣言：精密リーサル→全攻撃セットを「相手の最適防御＋相手の返し」まで
       // シミュレーションして最も得なセットを選ぶ。得にならないターンは攻撃しない
       function grandmasterPickAttackers(cands){
+        if (gm2()) return gm2PickAttackers(cands); // 達人強化・第2弾
         const G = S.G, C = G.C, P = G.P;
         const usable = cands.filter(function(f){ return effPower("C", f) >= 1; });
         if (!usable.length) return [];
@@ -14478,11 +14896,334 @@ renderBattle();
         }
         return (best && best.net > 0) ? best.set : [];
       }
+      /* 達人強化・第2弾の攻撃宣言：
+      ・リーサルは二部マッチングで精密に判定（円形闘技場のガーディアン攻撃も含む）
+      ・攻撃セットの損得は、防御側の最適割り当てを複数順序でシミュレーションし、
+      エンジン／遺業／キーワード／寝かせる損（官兵衛・和宮）まで入れて測る
+      ・レース計算で基準を切り替える：リード時は守り（はっきり得な攻撃だけ）、
+      劣勢時は攻め（多少損な交換やガーディアン削りも通す）、相手の次ターン
+      リーサルが迫る局面では、脅威を減らす攻撃を最優先する */
+      function gm2PickAttackers(cands){
+        const G = S.G, C = G.C, P = G.P;
+        const usable = cands.filter(function(f){ return effPower("C", f) >= 1;});
+        if (!usable.length) return [];
+        const weakFirst = function(list){ return list.slice().sort(function(a, b){ return effPower("C", a) - effPower("C", b);});};
+        if (!gmCanAllBeBlocked(usable, "P", "C")) return weakFirst(usable); // 精密リーサル
+        const blockIjin = P.field.filter(function(f){ return canBlockIjin("P", f);});
+        if (!blockIjin.length &&!P.field.length) return weakFirst(usable); // ガーディアンを削るだけ
+        const race = gm2Race();
+        const read = gm2HandRead();
+        const guardUid = P.guardians.length? P.guardians[0].uid: -1;
+        // 防御側の最適割り当てシミュレーション（1順序分）
+        function simulate(list, order){
+          const pool = blockIjin.map(function(f){
+            return { uid: f.uid, name: f.name, pow: blkPower("P", f), val: gm2UnitVal("P", f), used: false};
+          });
+          let guards = P.guardians.filter(function(g){ return!g.sleeping;}).length;
+          let cpuLoss = 0, foeLoss = 0, ijinDead = 0, guardDead = 0, cpuDead = 0;
+          const sorted = list.slice().sort(order);
+          for (const atk of sorted){
+            const aPow = effPower("C", atk), need = pressureOf("C", atk);
+            const drain = hasKwEff("C", atk, "ドレイン");
+            const deadVal = function(b){ return b.val + (drain? gmLegacyVal(b.name) * 0.85: 0);};
+            const usableB = pool.filter(function(b){ return!b.used && effBlockerCount("C", "P", atk, [{ kind: "ijin", uid: b.uid, name: ""}]) > 0;});
+            const canGuard = guards > 0 && effBlockerCount("C", "P", atk, [{ kind: "guardian", uid: guardUid}]) > 0;
+            const atkVal = atk.name === "鑑真"? gm2UnitVal("C", atk) * 0.25: gm2UnitVal("C", atk); // 鑑真は殴ると引いて自壊する
+            // アタッカーを寝かせる損（エンジンの継続効果・官兵衛のハイケイ封じ・和宮ロック）
+            let sleepCost = 0;
+            if (!hasKwEff("C", atk, "ウォッチャー")){
+              sleepCost = gm2ThreatOf("C", atk) * 0.16;
+              if (atk.name === "黒田官兵衛" && P.haikei.length) sleepCost += 900;
+              if (atk.name === "和宮") sleepCost += 450;
+            }
+            const options = [];
+            const addOpt = function(use, useGuards){
+              let sum = 0, foe = 0, ik = 0;
+              use.forEach(function(b){ sum += b.pow; if (b.pow <= aPow){ foe += deadVal(b); ik++;}});
+              let g = guards;
+              for (let i = 0; i < useGuards; i++){ foe += gm2GuardVal(g); g--;}
+              let atkDies = sum >= aPow;
+              if (!atkDies && aPow <= 4000 && useGuards > 0 && haikeiActive(P, "魔除けの社") &&!haikeiDisabled("P")) atkDies = true;
+              let cpu = atkDies? atkVal: sleepCost;
+              if (atk.name === "織田信長" &&!atkDies) cpu += atkVal * 0.9; // 寝た信長はエンドフェイズに自壊する
+              if (!atkDies && use.length && ik === use.length){
+                if (hasKwEff("C", atk, "勝鬨")) cpu -= 700;
+                if (hasKwEff("C", atk, "モータル")) cpu -= 550;
+              }
+              options.push({ use: use, guards: useGuards, foe: foe, cpu: cpu, ik: ik, gk: useGuards, cd: atkDies? 1: 0});
+            };
+            // 勝てる単体／相打ち単体
+            usableB.filter(function(b){ return b.pow > aPow;}).sort(function(a, b){ return a.val - b.val;}).slice(0, 2)
+            .forEach(function(b){ addOpt([b], 0);});
+            usableB.filter(function(b){ return b.pow === aPow;}).sort(function(a, b){ return a.val - b.val;}).slice(0, 2)
+            .forEach(function(b){ addOpt([b], 0);});
+            // 複数体で倒す（弱いブロッカーの組み合わせ、最大3体）
+            const weak = usableB.filter(function(b){ return b.pow < aPow;}).sort(function(a, b){ return a.val - b.val;}).slice(0, 7);
+            for (let i = 0; i < weak.length; i++) for (let j = i + 1; j < weak.length; j++){
+              if (weak[i].pow + weak[j].pow >= aPow) addOpt([weak[i], weak[j]], 0);
+              for (let k2 = j + 1; k2 < weak.length; k2++){
+                if (weak[i].pow + weak[j].pow + weak[k2].pow >= aPow) addOpt([weak[i], weak[j], weak[k2]], 0);
+              }
+            }
+            // ガーディアンで受ける
+            if (canGuard && guards >= need) addOpt([], need);
+            // 差し出し（最弱の必要体数。ガーディアン混じりも含む）
+            {
+              const cheap = usableB.slice().sort(function(a, b){ return a.val - b.val;});
+              for (let gUse = 0; gUse <= Math.min(need, canGuard? guards: 0); gUse++){
+                const take = cheap.slice(0, need - gUse);
+                if (take.length + gUse >= need) addOpt(take, gUse);
+              }
+            }
+            if (!options.length) continue; // 止められない攻撃（リーサル判定で処理済みのはず）
+            options.sort(function(a, b){ return (a.foe - a.cpu) - (b.foe - b.cpu) || a.foe - b.foe;});
+            const op = options[0];
+            let assigned = op.use.length + op.guards;
+            op.use.forEach(function(b){ b.used = true;});
+            guards -= op.guards;
+            foeLoss += op.foe; cpuLoss += op.cpu; ijinDead += op.ik; guardDead += op.gk; cpuDead += op.cd;
+            while (assigned < need){
+              if (canGuard && guards > 0){ foeLoss += gm2GuardVal(guards); guards--; guardDead++; assigned++; continue;}
+              const rest = pool.filter(function(b){ return!b.used && usableB.indexOf(b) >= 0;}).sort(function(a, b){ return a.val - b.val;})[0];
+              if (rest){ rest.used = true; foeLoss += deadVal(rest); ijinDead++; assigned++; continue;}
+              break;
+            }
+          }
+          return { cpuLoss: cpuLoss, foeLoss: foeLoss, ijinDead: ijinDead, guardDead: guardDead, cpuDead: cpuDead};
+        }
+        const orders = [
+        function(a, b){ return effPower("C", b) - effPower("C", a);},
+        function(a, b){ return effPower("C", a) - effPower("C", b);},
+        function(a, b){ return (pressureOf("C", b) - pressureOf("C", a)) || (effPower("C", b) - effPower("C", a));}
+      ];
+        function simulateWorst(list){
+          let worst = null;
+          orders.forEach(function(order){
+            const r = simulate(list, order);
+            const net = r.foeLoss - r.cpuLoss;
+            if (!worst || net < worst.net) worst = { r: r, net: net};
+          });
+          return worst;
+        }
+        // 相手の返し読み：攻撃後の受け枚数と相手の脅威体数の差を罰する。
+        // ただし攻撃しなくても受けきれない局面では、脅威を減らす攻撃を相対評価で優遇する
+        function counterExcess(list, r){
+          let poolN = C.guardians.filter(function(g){ return!g.sleeping;}).length;
+          C.field.forEach(function(f){
+            if (f.arena){ poolN += 0.75; return;} // 闘技場ガーディアンは生き残れば受けに戻る
+            if (list.indexOf(f) >= 0){ if (hasKwEff("C", f, "ウォッチャー")) poolN++;}
+            else if (canBlockIjin("C", f)) poolN++;
+          });
+          poolN += C.maryoku.filter(function(m){ return standEligible("C", m);}).length;
+          let threat = Math.max(0, P.field.length - r.ijinDead) + 1; // +1 は相手の召喚分
+          const th = gmThreatInfo();
+          if (th.resurrectRisk) threat += 1;
+          if (th.unseen["円形闘技場"] > 0 && P.guardians.length >= 3 && th.foeMana >= 5) threat += Math.min(2, P.guardians.length - 2);
+          if (read.removal > 0.55 && P.hand.length >= 4) threat += 0.5; // 除去で受けをどかされる分
+          return threat - poolN;
+        }
+        const baseExcess = counterExcess([], { ijinDead: 0});
+        // レースで攻撃基準を切り替える
+        let threshold = 0;
+        if (race.stance === "ahead" && race.foeLethal >= 3) threshold = 650; // 安全なリード時は守り：はっきり得な攻撃だけ
+        else if (race.stance === "behind") threshold = -1100; // 劣勢時は攻め：多少損な交換も通す
+        if (baseExcess > 0) threshold = Math.min(threshold, -2600); // 次ターン負け筋があるなら必死に脅威を減らす
+        let best = null;
+        function consider(set){
+          if (!set.length) return;
+          const w = simulateWorst(set);
+          const r = w.r;
+          if (r.foeLoss <= 0) return;
+          const excess = counterExcess(set, r);
+          let net = w.net - Math.max(0, excess - Math.max(0, baseExcess)) * 5200;
+          if (excess < baseExcess) net += (baseExcess - excess) * 2600; // 脅威を減らした分
+          // 全体除去が残り得る局面で盤面を広げ切る攻撃は割り引く（リード時ほど重く）
+          const th = gmThreatInfo();
+          if (th.sweeperRisk && C.field.length >= P.field.length + 2 && set.length >= 3) net -= 1300;
+          // チップアタック抑制：ガーディアンだけ削って3枚以上残す攻撃は、
+          // レースで劣勢でない限り、よほど得でなければしない
+          if (r.ijinDead === 0 && r.guardDead > 0 && P.guardians.length - r.guardDead >= 3
+          && race.stance!== "behind" && net < 2100) return;
+          if (!best || net > best.net || (net === best.net && r.foeLoss > best.foeLoss)){
+            best = { set: set.slice(), net: net, foeLoss: r.foeLoss};
+          }
+        }
+        if (usable.length <= 7){
+          const n = usable.length;
+          for (let mask = 1; mask < (1 << n); mask++){
+            const set = [];
+            for (let i = 0; i < n; i++) if (mask & (1 << i)) set.push(usable[i]);
+            consider(set);
+          }
+        } else {
+          const ordered = usable.slice().sort(function(a, b){ return gm2UnitVal("C", b) - gm2UnitVal("C", a);});
+          for (let k = 1; k <= ordered.length; k++) consider(ordered.slice(0, k));
+          ordered.forEach(function(f){ consider([f]);});
+          consider(usable.slice());
+        }
+        return (best && best.net > threshold)? weakFirst(best.set): [];
+      }
+      /* 達人強化・第2弾のブロック割り当て：
+      ・エンジン・次ターンのアタッカー・スタンドの魔力損失まで入れた損失評価
+      ・ガーディアンは残り枚数で価値が変わる（最後の1体は格別に守る）
+      ・レースで受け枚数の希少さを評価し、3体ブロックで大物を倒す手も候補に入れる
+      ・探索の枝刈りは下限（残りアタッカーの最小コスト合計）で sound に行い、
+      ノード／時間予算で思考時間を必ず抑える */
+      function gm2AssignBlockers(attackers){
+        const G = S.G, C = G.C, P = G.P;
+        const race = gm2Race();
+        const scarce = race.myBlock <= race.foeAtk? 550: 0; // 受け枚数が足りない局面では1体の死が重い
+        const allUnits = [];
+        C.field.filter(function(f){ return canBlockIjin("C", f);}).forEach(function(f){
+          allUnits.push({ kind: "ijin", uid: f.uid, name: f.name, pow: blkPower("C", f), stand: false, inst: f});
+        });
+        C.maryoku.filter(function(m){ return standEligible("C", m);}).forEach(function(m){
+          const inst = { uid: m.uid, name: m.name};
+          allUnits.push({ kind: "ijin", uid: m.uid, name: m.name, pow: blkPower("C", inst), stand: true, inst: inst});
+        });
+        C.guardians.filter(function(g){ return!g.sleeping;}).forEach(function(g){
+          allUnits.push({ kind: "guardian", uid: g.uid, name: g.name, pow: 0, stand: false, inst: g});
+        });
+        function unitLoss(u, atk){
+          const aPow = effPower("P", atk);
+          if (u.kind === "guardian") return aPow >= 1? gm2GuardVal(C.guardians.length) + scarce: 0;
+          if (u.pow > aPow) return 0; // 勝って生き残るブロッカーは損なし
+          let v = gm2UnitVal("C", u.inst) + scarce;
+          if (u.stand) v += 650; // スタンドで失うと魔力レベルも落ちる
+          if (hasKwEff("P", atk, "ドレイン")) v += gmLegacyVal(u.name) * 0.85; // 遺業を封じられる
+          if (race.stance === "ahead" && u.pow >= 3000) v += 400; // 次ターンの詰めのアタッカーを守る
+          return v;
+        }
+        function atkCredit(atk){
+          let v = gm2UnitVal("P", atk);
+          if (atk.name === "鑑真") v *= 0.3; // 殴れば引いて自壊するので倒す価値は低い
+          if (atk.name === "織田信長") v *= 0.45; // 寝た信長はエンドフェイズに自壊する
+          if (hasKwEff("P", atk, "モータル")) v += 800;
+          if (hasKwEff("P", atk, "勝鬨")) v += 600;
+          return v;
+        }
+        function groupEval(atk, grp){
+          const aPow = effPower("P", atk), need = pressureOf("P", atk);
+          if (grp.length < need) return { cost: 100000 + (need - grp.length) * 20000, atkDies: false};
+          let sum = 0;
+          grp.forEach(function(u){ if (u.kind === "ijin") sum += u.pow;});
+          let atkDies = sum >= aPow;
+          if (!atkDies && aPow <= 4000 && grp.some(function(u){ return u.kind === "guardian";}) && haikeiActive(C, "魔除けの社") &&!haikeiDisabled("C")) atkDies = true;
+          let cost = 0;
+          grp.forEach(function(u){ cost += unitLoss(u, atk);});
+          if (atkDies) cost -= atkCredit(atk);
+          return { cost: cost, atkDies: atkDies};
+        }
+        function eligible(u, atk){
+          if (u.stand){
+            const tmp = { uid: u.uid, name: u.name, sleeping: false, summonedTurn: G.round, stood: true};
+            C.field.push(tmp);
+            const ok = effBlockerCount("P", "C", atk, [{ kind: "ijin", uid: u.uid, name: u.name}]) > 0;
+            C.field.pop();
+            return ok;
+          }
+          return effBlockerCount("P", "C", atk, [u]) > 0;
+        }
+        function candidatesFor(atk, freeUnits){
+          const eligAll = freeUnits.filter(function(u){ return eligible(u, atk);});
+          const need = pressureOf("P", atk);
+          // 候補の母集団：損失の安い順に最大9体＋勝てる単体（母集団が大きいと組み合わせが爆発する）
+          const byLoss = eligAll.slice().sort(function(a, b){ return unitLoss(a, atk) - unitLoss(b, atk);});
+          const elig = byLoss.slice(0, 9);
+          eligAll.forEach(function(u){ if (u.kind === "ijin" && u.pow > effPower("P", atk) && elig.indexOf(u) < 0) elig.push(u);});
+          const groups = [[]];
+          function combos(k){
+            const cur = [];
+            (function rec(start){
+              if (cur.length === k){ groups.push(cur.slice()); return;}
+              for (let i = start; i < elig.length; i++){ cur.push(elig[i]); rec(i + 1); cur.pop();}
+            })(0);
+          }
+          if (elig.length) combos(Math.min(need, elig.length));
+          if (need + 1 <= elig.length) combos(need + 1);
+          // 3体で大物を倒す手：need+1 体でも合計が届かないときだけ候補に入れる
+          const aPow = effPower("P", atk);
+          const weakSum = elig.filter(function(u){ return u.kind === "ijin";})
+          .sort(function(a, b){ return a.pow - b.pow;}).slice(0, need + 1)
+          .reduce(function(s, u){ return s + u.pow;}, 0);
+          if (weakSum < aPow && need + 2 <= elig.length && elig.length <= 9) combos(need + 2);
+          const scored = groups.map(function(g){ return { grp: g, ev: groupEval(atk, g)};})
+          .sort(function(a, b){ return a.ev.cost - b.ev.cost;});
+          const keep = attackers.length > 4? 10: 14;
+          const out = scored.slice(0, keep);
+          // 多様性の確保：ガーディアンだけの受けと、勝てる単体は必ず残す
+          scored.forEach(function(s){
+            if (out.indexOf(s) >= 0) return;
+            const guardOnly = s.grp.length && s.grp.every(function(u){ return u.kind === "guardian";});
+            const winSingle = s.grp.length === 1 && s.grp[0].kind === "ijin" && s.grp[0].pow > aPow;
+            if (guardOnly || winSingle) out.push(s);
+          });
+          return out;
+        }
+        const sorted = attackers.slice().sort(function(a, b){
+          return (pressureOf("P", b) - pressureOf("P", a)) || (effPower("P", b) - effPower("P", a));
+        });
+        // 下限枝刈り用：各アタッカーの最小コスト（負もあり得る）の suffix 合計
+        const minCost = sorted.map(function(atk){
+          const cands = candidatesFor(atk, allUnits);
+          return cands.length? Math.min.apply(null, cands.map(function(c){ return c.ev.cost;})): 0;
+        });
+        const suffixMin = new Array(sorted.length + 1).fill(0);
+        for (let i = sorted.length - 1; i >= 0; i--) suffixMin[i] = suffixMin[i + 1] + Math.min(0, minCost[i]);
+        let bestTotal = Infinity, bestAssign = null, nodes = 0;
+        const t0 = Date.now();
+        const used = new Set(), curAssign = new Map();
+        function dfs(i, total){
+          if (total + suffixMin[i] >= bestTotal) return;
+          if (++nodes > 80000) return;
+          if ((nodes & 4095) === 0 && Date.now() - t0 > 220) return; // 思考時間の上限
+          if (i >= sorted.length){
+            bestTotal = total; bestAssign = new Map();
+            curAssign.forEach(function(v, k){ bestAssign.set(k, v.slice());});
+            return;
+          }
+          const atk = sorted[i];
+          const freeUnits = allUnits.filter(function(u){ return!used.has(u.uid);});
+          const cands = candidatesFor(atk, freeUnits);
+          for (const cand of cands){
+            if (total + cand.ev.cost + suffixMin[i + 1] >= bestTotal && bestAssign) continue;
+            cand.grp.forEach(function(u){ used.add(u.uid);});
+            curAssign.set(atk.uid, cand.grp.map(function(u){ return { kind: u.kind, uid: u.uid, name: u.name, stand: u.stand};}));
+            dfs(i + 1, total + cand.ev.cost);
+            curAssign.delete(atk.uid);
+            cand.grp.forEach(function(u){ used.delete(u.uid);});
+            if (nodes > 80000) return;
+          }
+        }
+        dfs(0, 0);
+        const assign = new Map();
+        if (bestAssign){
+          bestAssign.forEach(function(bs, atkUid){
+            const out = [];
+            bs.forEach(function(b){
+              if (b.stand){
+                const sIdx = C.maryoku.findIndex(function(x){ return x.uid === b.uid;});
+                if (sIdx < 0) return;
+                const sCard = C.maryoku.splice(sIdx, 1)[0];
+                const sNi = { uid: sCard.uid, name: sCard.name, sleeping: false, summonedTurn: G.round, stood: true};
+                C.field.push(sNi);
+                log("CPUは！「" + sNi.name + "」が魔力ゾーンから表向きになってブロックに参加した！");
+                setTicker("CPUが「" + sNi.name + "」を表向きにしてブロック");
+                showCallout("stand", "『" + sNi.name + "』");
+                out.push({ kind: "ijin", uid: sNi.uid, name: sNi.name});
+              } else out.push({ kind: b.kind, uid: b.uid, name: b.name});
+            });
+            if (out.length) assign.set(atkUid, out);
+          });
+        }
+        return assign;
+      }
       // 新達人のブロック割り当て：全アタッカー横断で「自軍の損失−倒せたアタッカーの価値」が
       // 最小になる組み合わせを探索する。ブロッカーの生死は解決ルールどおり精密に計算する
       // （イジンブロッカーは自分のブロックパワーがアタッカー以下なら破壊される／
       //   アタッカーはブロッカーの合計が自分のパワー以上なら破壊される／ガーディアンは倒れても倒せない）
       function cpuAssignBlockersGrandmaster(attackers){
+        if (gm2()) return gm2AssignBlockers(attackers); // 達人強化・第2弾
         const G = S.G, C = G.C;
         const ENGINE = ["鑑真", "ハリエット・ビーチャー・ストウ", "行基", "ピョートル大帝"];
         const allUnits = [];
@@ -15094,8 +15835,18 @@ renderBattle();
         if (attackers.some(function(f){ return hasEquip("C", f, "安宅船"); })){
           C.field.forEach(function(f){ if (f.sleeping && !f.faceDown && effPower("C", f) >= 1 && (f.summonedTurn < G.round || hasKwEff("C", f, "即応")) && !attackers.some(function(a){ return a.uid === f.uid; })) attackers.push(f); });
         }
+        if (gm2() && arenaActive("C")){
+          C.guardians.filter(function(g){ return !g.sleeping; }).slice().forEach(function(g){
+            C.guardians = C.guardians.filter(function(x){ return x.uid !== g.uid; });
+            const ni = { uid: g.uid, name: g.name, sleeping: false, summonedTurn: G.round - 1, arena: true };
+            C.field.push(ni);
+            attackers.push(ni);
+          });
+        }
         if (!attackers.length) return false;
-        if (cpuIsMasterPlus()){ attackers = cpuIsGrandmaster() ? grandmasterPickAttackers(attackers) : masterPickAttackers(attackers); if (!attackers.length) return false; } // 追加バトルでも難易度に応じた攻撃原則で選ぶ
+        if (cpuIsMasterPlus()){ attackers = cpuIsGrandmaster() ? grandmasterPickAttackers(attackers) : masterPickAttackers(attackers); }
+        if (gm2()) gm2ArenaRevertExcept(attackers);
+        if (!attackers.length) return false; // 追加バトルでも難易度に応じた攻撃原則で選ぶ
         attackers.forEach(function(f){ f.sleeping = true; });
         await greenSleepCheck();
         G.declaredAttackers = attackers.length;
@@ -15107,12 +15858,13 @@ renderBattle();
           if (!abilitiesBlocked()) await blueAttackerWatchers("C", atk);
           if (!abilitiesBlocked() && !abilitiesLost("C", atk)) await equipAttackerEffects("C", atk);
           if (G.over) return true;
-          if (G.endTurnAfter){ G.endTurnAfter = false; G.battleInterrupt = false; return false; }
+          if (G.endTurnAfter){ G.endTurnAfter = false; G.battleInterrupt = false; arenaRevert("C"); return false; }
         }
         await attackDeclaredWatchers("C", attackers);
         attackers = await attackDeclarationExtras("C", attackers);
         attackers = attackers.filter(function(f){ return C.field.some(function(x){ return x.uid === f.uid; }); });
-        if (!attackers.length) return false;
+        if (gm2()) gm2ArenaRevertExcept(attackers);
+        if (!attackers.length){ arenaRevert("C"); return false; }
         attackCallout(attackers);
         G.attackers = attackers;
         G.assignments = new Map();
