@@ -3476,19 +3476,27 @@ const G = S.G;
 log("「足利義昭」の能力：アタッカーはこのターンの間「イジンにブロックされない」と「破壊されない」を得た。");
 renderBattle();
 }},
-      "豊臣秀吉": { st: "ok", note: "召喚時のレベル低下は canUseCard で実装",
+      "豊臣秀吉": { st: "ok", note: "召喚時のレベル低下は canUseCard で実装。追加バトルは通常バトル後のメインフェイズ召喚・効果配置でも発動でき、バトル解決中の配置は解決後に繰り越す",
 onSummon: async function(k, inst){
 const G = S.G; if (!G || G.over) return;
-if (G.turn !== k || G.battleUsed) return; // 追加でバトルできるのは自分のターンのバトル前だけ
+if (G.turn !== k) return; // バトルは自分のターンだけ（相手ターン中の配置では発動しない）
+// 通常バトルを既に行った後のメインフェイズでも追加バトルできる（battleUsed では止めない）
+if (G[k].noBattleSeq === G.turnSeq) return; // ラ・コロール等でこのターン、バトル自体ができない
 let go = false;
-if (isHuman(k)){ const p = await fxChoose("「豊臣秀吉」の能力", "召喚されたとき、追加でバトルできる。バトルする？（通常のバトル権は残る）", [{ label: "追加でバトルする" }, { label: "バトルしない" }], k); go = (p === 0); }
-else go = G[foeKeyOf(k)].guardians.length > 0;
+if (isHuman(k)){ const p = await fxChoose("「豊臣秀吉」の能力", "戦場に置かれたとき、追加でバトルできる。バトルする？" + (G.battleUsed ? "（通常のバトルは使用済み）" : "（通常のバトル権は残る）"), [{ label: "追加でバトルする" }, { label: "バトルしない" }], k); go = (p === 0); }
+else go = G[k].field.some(function(f){ return canAttack(f, k); }); // CPU：即応の秀吉自身が攻撃できる。相手ガーディアン0体でも追加バトルで勝ちにいく
 if (!go) return;
 if (isHuman(k)){
-G.mode = "attackSelect"; G.attackers = []; G.arenaSel = []; G.extraBattleArmed = true;
+if (G.mode === "main"){
+G.mode = "attackSelect"; G.attackers = []; G.arenaSel = []; G.extraBattleArmed = true; G.selHandUid = null;
 log("「豊臣秀吉」の能力：追加でバトルする！攻撃するイジンをタップで選んで、「攻撃を宣言する」を押してください。");
 } else {
-G.cpuExtraBattle = true;
+// バトル解決中などに効果で置かれた場合は、解決が終わってメインフェイズに戻った直後に追加バトルへ入る
+G.pendingExtraBattle = (G.pendingExtraBattle || 0) + 1;
+log("「豊臣秀吉」の能力：このバトルの解決後に、追加でバトルする。");
+}
+} else {
+G.cpuExtraBattle = (G.cpuExtraBattle || 0) + 1;
 log("「豊臣秀吉」の能力：CPUはこのターン、追加でもう一度バトルする。");
 }
 renderBattle();
@@ -4182,7 +4190,7 @@ renderBattle();
               const p = await fxChoose("「グリード」の能力", "山札から墓地に置かれた「グリード」の能力を発動できる。自分の墓地のマリョクの数と同じだけ、山札の上から裏のまま魔力ゾーンに置き、墓地のマリョクすべてを山札に戻す。発動する？", [{ label: "発動する" }, { label: "発動しない" }], r.sideKey);
               useG = (p === 0);
             }
-            if (useG){ await resolveMahouEffect(r.sideKey, "グリード", { uid: r.uid, name: r.name }, true); renderBattle(); }
+            if (useG){ const yCandsG = yoshinoriCandidates(r.sideKey); await resolveMahouEffect(r.sideKey, "グリード", { uid: r.uid, name: r.name }, true); renderBattle(); await yoshinoriLegacyDraw(r.sideKey, yCandsG); }
             continue;
           }
           const hasShimen = owner.haikei.some(function(h){ return h.name === "四面楚歌" && !h.faceDown; }) && !haikeiDisabled(r.sideKey);
@@ -4526,7 +4534,7 @@ renderBattle();
       "姜維": { st: "ok", note: "召喚時のレベル低下は canUseCard、自分の他の黄のイジンへの付与（即応・ウォッチャー・パワー+3000）は hasKwEff／effPower で実装"},
       "足利尊氏": { st: "ok", legacy: "draw", note: "イジンが相手の戦場に置かれるたびの効果（即応イジン1体を寝かせる）は placedWatchers2 で実装"},
       "足利義政": { st: "ok", legacy: "maryokuka", note: "赤のイジンが自分の戦場に置かれたときの効果（2ドローか召喚権+2）は placedWatchers2 で実装"},
-      "足利義教": { st: "ok", note: "遺業能力が発動したときの1ドローは processDestruction の遺業処理で実装"},
+      "足利義教": { st: "ok", note: "自分の墓地の遺業能力が発動したときの1ドロー（ターンに1回まで）は activateLegacy の共通処理で実装。相手の墓地の遺業では発動しない"},
       "足利義満": { st: "part", legacy: "draw", note: "自分の他のイジンへの「アタック+1000」は effPower で実装。パワー3000以上のイジンへの「航海」付与は、アタッカーになったときの1ドローとして attackDeclarationExtras で実装（羅針盤の装備対象など他の「航海」判定には未適用）"},
       "陳寿": { st: "ok", legacy: "draw", note: "自分のイジンへの「色：黄」の付与は effColors で実装"},
       "雪舟": { st: "ok", legacy: "draw",
@@ -11816,23 +11824,40 @@ renderBattle();
             use = (kind === "fukugen" || kind === "draw" || kind === "kodama" || kind === "tefuda" || kind === "soshin" || kind === "deckUD"); // CPUは自動解決できる遺業だけ使う
           }
           if (use){
-            await activateLegacy(d.sideKey, d.inst, kind);
-            // 足利義教：イジンの遺業能力が発動するたび、1ドローする
-            for (const k3 of ["P","C"]){
-              if (G[k3].field.some(function(f){ return f.name === "足利義教" && !f.faceDown; })){
-                await drawCards(k3, 1);
-                log("「足利義教」の能力：遺業能力が発動したので、" + whoName(k3) + "は1ドローした。");
-              }
-            }
+            await activateLegacy(d.sideKey, d.inst, kind); // 足利義教の1ドローは activateLegacy 側で共通処理（自分の墓地の遺業のみ・ターン1回まで）
           }
           renderBattle();
         }
         await checkMilledLegacies();
       }
+      // 足利義教：「自分の墓地の『遺業能力』が発動したとき」に1ドローする。ターンに1回まで。
+      // 相手の墓地の遺業では発動しない。候補は遺業の解決前に確定させる
+      // （遺業【木霊】【反魂】で義教自身が置かれた場合、その遺業では発動しない）。
+      function yoshinoriCandidates(sideKey){
+        const G = S.G;
+        if (!G || G.over || abilitiesBlocked()) return [];
+        return G[sideKey].field.filter(function(f){
+          return f.name === "足利義教" && !f.faceDown && f.yoshinoriSeq !== G.turnSeq && !abilitiesLost(sideKey, f);
+        });
+      }
+      async function yoshinoriLegacyDraw(sideKey, cands){
+        const G = S.G;
+        if (!G || G.over || !cands || !cands.length) return;
+        const y = cands.find(function(f){
+          return f.yoshinoriSeq !== G.turnSeq && G[sideKey].field.some(function(x){ return x.uid === f.uid; });
+        });
+        if (!y) return; // このターンは既に発動済み（2回目の自分の遺業では発動しない）
+        y.yoshinoriSeq = G.turnSeq;
+        await drawCards(sideKey, 1);
+        log("「足利義教」の能力：自分の墓地の遺業能力が発動したので、" + whoName(sideKey) + "は1ドローした。（ターンに1回まで）");
+        renderBattle();
+      }
       // 遺業能力は墓地のカードの能力であり「戦場の能力」ではないため、その解決中のドローは徳川慶喜の対象外にする
       async function activateLegacy(sideKey, inst, kind){
+        const yCands = yoshinoriCandidates(sideKey); // 自分の墓地の遺業だけが対象（sideKey 側の義教のみ）
         const prevNF = S.G.nonFieldDraw; S.G.nonFieldDraw = true;
         try { await activateLegacyInner(sideKey, inst, kind); } finally { S.G.nonFieldDraw = prevNF; }
+        await yoshinoriLegacyDraw(sideKey, yCands);
       }
       async function activateLegacyInner(sideKey, inst, kind){
         const G = S.G, side = G[sideKey];
@@ -13135,6 +13160,7 @@ renderBattle();
         { const kofun = side.haikei.filter(function(h){ return h.name === "巨大古墳" && !h.faceDown; }).length;
           if (kofun && !haikeiDisabled(k) && !maryokuGainBlocked()){ side.maryokuRights += kofun; log("「巨大古墳」の能力：スタートフェイズ終了時、マリョク配置権+" + kofun + "した。"); } }
         G.battleUsed = false; G.mode = "main";
+        G.extraBattleArmed = false; G.pendingExtraBattle = 0; G.cpuExtraBattle = 0; // 豊臣秀吉の追加バトルはターンを持ち越さない
         if (!first){
           // ターン開始バナーが消えてから、ドローの飛行開始と同時に「ドロー」を出す
           await wait(1250);
@@ -13194,6 +13220,7 @@ renderBattle();
         G.P.drewByMz = false; G.C.drewByMz = false;
         ["P","C"].forEach(function(k2){ G[k2].field.forEach(function(f){ delete f.ubTemp; delete f.ubPowTemp; delete f.mortalUsed; delete f.soshinCancelled; delete f.tempPow; delete f.indTemp; delete f.noStandTurns; }); });
         C.maryokuRights = 1; C.summonRights = 1; G.battleUsed = false;
+        G.extraBattleArmed = false; G.pendingExtraBattle = 0; G.cpuExtraBattle = 0; // 豊臣秀吉の追加バトルはターンを持ち越さない
         // 本多正信：自分のスタートフェイズで、マリョク配置権は2になる
         if (C.field.some(function(f){ return f.name === "本多正信" && !f.faceDown; })) C.maryokuRights = 2;
         busotennBaseline();
@@ -15700,6 +15727,26 @@ renderBattle();
         }
         return chosen;
       }
+      // 豊臣秀吉：バトル解決中などに効果で置かれて繰り越された追加バトルを、
+      // メインフェイズに戻った直後に開始する（攻撃選択画面へ入る）
+      function maybeStartPendingExtraBattle(k){
+        const G = S.G;
+        if (!G || G.over || !G.pendingExtraBattle) return false;
+        if (G.turn !== k || G.mode !== "main") return false;
+        const canAtk = G[k].field.some(function(f){ return canAttack(f, k); })
+          || (arenaActive(k) && G[k].guardians.some(function(g){ return !g.sleeping; }));
+        if (!canAtk){
+          G.pendingExtraBattle = 0;
+          log("「豊臣秀吉」の能力：追加バトルできるイジンがいなかった。", "sys");
+          renderBattle();
+          return false;
+        }
+        G.pendingExtraBattle--;
+        G.mode = "attackSelect"; G.attackers = []; G.arenaSel = []; G.extraBattleArmed = true; G.selHandUid = null;
+        log("「豊臣秀吉」の能力：追加でバトルする！攻撃するイジンをタップで選んで、「攻撃を宣言する」を押してください。");
+        renderBattle();
+        return true;
+      }
       async function playerStartBattle(){
         if (S.gameMode === "online" && NET.isGuest()){
           const G0 = S.G; if (!G0) return;
@@ -15757,6 +15804,7 @@ renderBattle();
           arenaRevert(atkKey);
           log("アタッカーが全て戦場を離れたため、バトルは不発に終わった。", "sys");
           renderBattle();
+          maybeStartPendingExtraBattle(atkKey);
           return;
         }
         if (isHuman(defKey)){
@@ -15776,22 +15824,22 @@ renderBattle();
         if (rekkaAvailable("C")){
           await rekkaActivate("C");
           chosen = chosen.filter(function(f){ return ATK.field.some(function(x){ return x.uid === f.uid; }); });
-          if (!chosen.length){ G.attackers = []; G.mode = "main"; log("アタッカーが全て戦場を離れたため、バトルは不発に終わった。", "sys"); renderBattle(); return; }
+          if (!chosen.length){ G.attackers = []; G.mode = "main"; log("アタッカーが全て戦場を離れたため、バトルは不発に終わった。", "sys"); renderBattle(); maybeStartPendingExtraBattle(atkKey); return; }
         }
         if (suikyoAvailable("C")){
           await suikyoActivate("C", false);
           chosen = chosen.filter(function(f){ return ATK.field.some(function(x){ return x.uid === f.uid; }); });
-          if (!chosen.length){ G.attackers = []; G.mode = "main"; arenaRevert(atkKey); log("アタッカーが全て戦場を離れたため、バトルは不発に終わった。", "sys"); renderBattle(); return; }
+          if (!chosen.length){ G.attackers = []; G.mode = "main"; arenaRevert(atkKey); log("アタッカーが全て戦場を離れたため、バトルは不発に終わった。", "sys"); renderBattle(); maybeStartPendingExtraBattle(atkKey); return; }
         }
         if (mokurenAvailable("C")){
           await mokurenActivate("C", false);
           chosen = chosen.filter(function(f){ return !f.soshinCancelled; });
-          if (!chosen.length){ G.attackers = []; G.mode = "main"; arenaRevert(atkKey); log("アタッカーが全てアタッカーでなくなったため、バトルは不発に終わった。", "sys"); renderBattle(); return; }
+          if (!chosen.length){ G.attackers = []; G.mode = "main"; arenaRevert(atkKey); log("アタッカーが全てアタッカーでなくなったため、バトルは不発に終わった。", "sys"); renderBattle(); maybeStartPendingExtraBattle(atkKey); return; }
         }
         if (tonkouAvailable("C")){
           await tonkouActivate("C", false);
           chosen = chosen.filter(function(f){ return !f.soshinCancelled; });
-          if (!chosen.length){ G.attackers = []; G.mode = "main"; arenaRevert(atkKey); log("アタッカーが全てアタッカーでなくなったため、バトルは不発に終わった。", "sys"); renderBattle(); return; }
+          if (!chosen.length){ G.attackers = []; G.mode = "main"; arenaRevert(atkKey); log("アタッカーが全てアタッカーでなくなったため、バトルは不発に終わった。", "sys"); renderBattle(); maybeStartPendingExtraBattle(atkKey); return; }
         }
         if (takanoAvailable("C")){
           await takanoActivate("C");
@@ -15824,12 +15872,14 @@ renderBattle();
         G.mode = "main"; G.ticker = "";
         log("バトル終了。メインフェイズに戻る。", "sys");
         renderBattle();
+        maybeStartPendingExtraBattle(atkKey);
       }
 
-      // 豊臣秀吉：CPUの追加バトル（1回目のバトル解決後に、もう一度だけ攻撃宣言する）
+      // 豊臣秀吉：CPUの追加バトル（バトル解決後に、置かれた回数ぶん攻撃宣言する。
+      // 通常バトル後の効果配置でも、解決直後にここへ入る）
       async function cpuExtraBattleFlow(){
         const G = S.G; if (!G || G.over || !G.cpuExtraBattle) return false;
-        G.cpuExtraBattle = false;
+        G.cpuExtraBattle--;
         const C = G.C;
         let attackers = C.field.filter(function(f){ return canAttack(f, "C"); });
         if (attackers.some(function(f){ return hasEquip("C", f, "安宅船"); })){
@@ -15891,12 +15941,35 @@ renderBattle();
         arenaRevert(atkKey); // 円形闘技場：アタッカーにしたガーディアンを元に戻す
         if (G.over) return;
         G.attackers = []; G.assignments = new Map();
-        G.battleInterrupt = false; G.endTurnAfter = false;
+        const forcedEnd = !!G.endTurnAfter, skipEnd = !!G.skipEndPhase;
+        G.battleInterrupt = false; G.endTurnAfter = false; G.skipEndPhase = false;
         G.atkKey = null; G.defKey = null;
         log(whoName(atkKey) + "のバトルをしのいだ。", "sys");
-        // 攻撃側のターンは終わり、防御側のターンへ
-        if (atkKey === "C"){ if (!(await cpuExtraBattleFlow())) endCpuTurn(); }
-        else { if (!G.skipEndPhase) await endPhaseTriggers(atkKey); G.skipEndPhase = false; if (G.over) return; beginTurn(defKey, false); }
+        if (S.gameMode === "cpu"){
+          // CPUのバトル後は、豊臣秀吉の追加バトルがあれば続け、無ければCPUターン終了
+          if (atkKey === "C"){ G.skipEndPhase = skipEnd; if (!(await cpuExtraBattleFlow())) endCpuTurn(); }
+          else { if (!skipEnd) await endPhaseTriggers(atkKey); if (G.over) return; beginTurn(defKey, false); }
+          return;
+        }
+        if (forcedEnd){
+          // タイムディレイション等でターンが強制終了する場合は、メインフェイズに戻らずターンを終える
+          G.pendingExtraBattle = 0; G.extraBattleArmed = false;
+          if (!skipEnd) await endPhaseTriggers(atkKey);
+          if (G.over) return;
+          if (atkKey === "C"){ G.round++; beginTurn("P", false); }
+          else beginTurn(defKey, false);
+          return;
+        }
+        // 2人戦・オンラインでもCPU戦のプレイヤー側と同じく、バトル後は攻撃側の
+        // メインフェイズに戻る（バトル後の召喚・豊臣秀吉の追加バトルが可能になる。
+        // ターン終了は「ターン終了」ボタンで行い、エンドフェイズ処理はそこで走る）
+        G.mode = "main"; G.ticker = "";
+        log("バトル終了。" + whoName(atkKey) + "のメインフェイズに戻る。", "sys");
+        renderBattle();
+        await ensureViewer(atkKey, "バトルが終わりました。メインフェイズに戻ります");
+        if (G.over) return;
+        maybeStartPendingExtraBattle(atkKey);
+        renderBattle();
       }
 
       /* ---- 決着演出：勝敗どちらも約2秒の本演出を挟んでから結果パネルを出す ----
@@ -16794,14 +16867,20 @@ renderBattle();
           log("バトル：攻撃するイジンを1体以上タップして選ぶ（出たばかりのイジンは選べない）。", "sys");
           renderBattle();
         } else if (G.mode === "attackSelect"){
-          if (!G.attackers.length && !(G.arenaSel || []).length){ G.mode = "main"; renderBattle(); return; }
+          if (!G.attackers.length && !(G.arenaSel || []).length){
+            if (S.gameMode === "online" && NET.isGuest()) NET.sendAct("cancelAttackSelect"); // 秀吉の追加バトル選択中ならホスト側もメインへ戻す
+            G.mode = "main"; G.extraBattleArmed = false; renderBattle(); return;
+          }
           await playerStartBattle();
         }
       });
       $("btn-battle-back").addEventListener("click", function(){
         const G = S.G; if (!G || G.mode !== "attackSelect") return;
         if (S.gameMode === "online" && G.turn !== "P") return; // オンライン：自分のターン以外は操作できない
-        // 攻撃宣言前なのでゲーム状態は変えず、選択だけリセットしてメイン画面へ戻る（オンラインでも宣言送信は宣言ボタン押下時のみで、ここでは何も送らない）
+        // 攻撃宣言前なのでゲーム状態は変えず、選択だけリセットしてメイン画面へ戻る。
+        // オンラインのゲストは、秀吉の追加バトルでホスト側も攻撃選択中になっている場合があるため、
+        // キャンセルだけはホストへ伝えて両画面ともメインへ戻す（通常バトルの選択キャンセルではホスト側は無反応）
+        if (S.gameMode === "online" && NET.isGuest()) NET.sendAct("cancelAttackSelect");
         G.mode = "main"; G.attackers = []; G.arenaSel = []; G.extraBattleArmed = false;
         renderBattle();
       });
@@ -17124,8 +17203,10 @@ renderBattle();
         NG.attackers = (g.attackers || []).map(function(uid){
           return P.field.find(function(f){ return f.uid === uid; }) || C.field.find(function(f){ return f.uid === uid; }) || { uid: uid, name: "" };
         });
-        // 自分が攻撃宣言の選択中なら、ホスト側の "main" で上書きしない
-        if (prev && prev.mode === "attackSelect" && g.mode === "main" && NG.turn === "P"){
+        // 自分が攻撃宣言の選択中なら、ホスト側の "main" で上書きしない。
+        // 豊臣秀吉の追加バトルではホスト側も "attackSelect" になるが、選択中の
+        // アタッカーはゲスト側にしか無いので、その場合も選択を保持する
+        if (prev && prev.mode === "attackSelect" && (g.mode === "main" || g.mode === "attackSelect") && NG.turn === "P"){
           NG.mode = "attackSelect"; NG.attackers = prev.attackers; NG.arenaSel = prev.arenaSel;
         }
         // 手札の選択状態は、まだ手札にあるカードなら維持する
@@ -17710,6 +17791,22 @@ renderBattle();
         if (fn === "takano"){ if (G.mode === "defense" && G.defKey === "C") takanoActivate("C").then(function(){ renderBattle(); NET.queueState(true); }); return; }
           if (fn === "resPick"){ if (G.mode === "resolvePick" && G.defKey === "C") resPick(uid); return; }
           if (G.turn !== "C") return;
+          // 豊臣秀吉の追加バトル：ホスト側は攻撃選択中（attackSelect）になっているため、
+          // メインフェイズでなくても攻撃宣言を受け付ける（通常バトルは main から）
+          if (fn === "startBattle" && (G.mode === "main" || G.mode === "attackSelect")){
+            G.attackers = (msg.attackers || []).map(function(u){ return { uid: u }; });
+            G.arenaSel = msg.arenaSel || [];
+            playerStartBattle();
+            return;
+          }
+          // 攻撃選択のキャンセル（追加バトルを取りやめた場合も含む）：ホスト側もメインへ戻す
+          if (fn === "cancelAttackSelect"){
+            if (G.mode === "attackSelect"){
+              G.mode = "main"; G.attackers = []; G.arenaSel = []; G.extraBattleArmed = false;
+              renderBattle(); NET.queueState(true);
+            }
+            return;
+          }
           if (G.mode !== "main"){
             // ターン開始処理（長屋・メインフェイズ開始時効果など）の最中に届いた操作は捨てずに順番待ちにする
             if (NET._pendingActs.length < 12) NET._pendingActs.push({ msg: msg, seq: G.turnSeq || 0 });
@@ -17721,11 +17818,6 @@ renderBattle();
           else if (fn === "placeHaikei") playerPlaceHaikei(uid);
           else if (fn === "useMahou") playerUseMahou(uid);
           else if (fn === "endTurn"){ log("ターン終了。", "sys"); endTurn(); }
-          else if (fn === "startBattle"){
-            G.attackers = (msg.attackers || []).map(function(u){ return { uid: u }; });
-            G.arenaSel = msg.arenaSel || [];
-            playerStartBattle();
-          }
         }
       };
 
