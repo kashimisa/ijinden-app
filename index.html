@@ -2932,28 +2932,62 @@
             }
           }
         }
-        // メアリー・ゴドウィン・シェリー【執筆】（ターンに1回）：置かれたハイケイと相手のパワー5000以下のイジン1体を破壊
+        // メアリー・ゴドウィン・シェリー【執筆】（ターンに1回）：戦場のハイケイ1つを指定して発動でき、
+        // そのハイケイと相手のパワー5000以下のイジン1体を破壊する。指定対象はハイケイだけなので、
+        // 相手にパワー5000以下のイジンがいなくてもハイケイだけを破壊して発動できる。
         for (const k of ["P","C"]){
           const s = G[k];
           if (!ijinActive(k, "メアリー・ゴドウィン・シェリー")) continue;
           if (shuppitsuBlocked()) continue; // 始皇帝／カルヴァン：「執筆」は発動しない
           if (s.sherrySeq === G.turnSeq) continue;
           const foeK2 = foeKeyOf(k);
+          const hkCands = [];
+          ["P","C"].forEach(function(k2){ G[k2].haikei.forEach(function(hh){ hkCands.push({ k: k2, h: hh }); }); });
+          if (!hkCands.length) continue; // 指定できるハイケイが戦場に残っていない
           const targets = G[foeK2].field.filter(function(f){ return effPower(foeK2, f) <= 5000; });
-          if (!targets.length) continue;
           let go = false;
-          if (isHuman(k)){ const p = await fxChoose("「メアリー・ゴドウィン・シェリー」の能力【執筆】", "ハイケイが戦場に置かれた。置かれたハイケイ「" + h.name + "」と、相手のパワー5000以下のイジン1体を破壊できる（ターンに1回）。発動する？", [{ label: "発動する" }, { label: "発動しない" }], k); go = (p === 0); }
-          else go = (sideKey !== k) || CARD[h.name].level <= 3;
-          if (!go) continue;
-          s.sherrySeq = G.turnSeq;
-          let tp = targets.slice().sort(function(a, b){ return effPower(foeK2, b) - effPower(foeK2, a); })[0];
-          if (isHuman(k) && targets.length > 1){
-            const opts = targets.map(function(f){ return { label: "「" + f.name + "」を破壊する", sub: "パワー" + effPower(foeK2, f) }; });
-            const pi = await fxChoose("破壊する相手のイジン", "パワー5000以下の相手のイジン1体を選ぶ。", opts, k);
-            tp = targets[pi];
+          if (isHuman(k)){
+            const body = "ハイケイ「" + h.name + "」が戦場に置かれた。戦場のハイケイ1つを指定して発動できる。そのハイケイ" + (targets.length ? "と、相手のパワー5000以下のイジン1体" : "だけ（相手にパワー5000以下のイジンはいない）") + "を破壊する（ターンに1回）。発動する？";
+            const p = await fxChoose("「メアリー・ゴドウィン・シェリー」の能力【執筆】", body, [{ label: "発動する" }, { label: "発動しない" }], k);
+            go = (p === 0);
+          } else {
+            // CPU：相手のハイケイがあればそれを指定して発動する。自分のハイケイしかないときは、
+            // 相手イジンを除去できて、犠牲にする自分のハイケイがレベル3以下のときだけ発動する
+            // （相手イジンがいないのに自分のハイケイだけを壊す無駄な発動はしない）。
+            const foeHkN = hkCands.filter(function(x){ return x.k === foeK2; }).length;
+            go = foeHkN > 0 || (targets.length > 0 && hkCands.some(function(x){ return x.k === k && CARD[x.h.name].level <= 3; }));
           }
-          log("「メアリー・ゴドウィン・シェリー」の能力【執筆】！「" + h.name + "」と「" + tp.name + "」を破壊する！");
-          await processDestruction([{ sideKey: sideKey, kind: "haikei", uid: h.uid }, { sideKey: foeK2, kind: "ijin", uid: tp.uid }]);
+          if (!go) continue; // 発動しない場合はターンに1回制限を消費しない
+          s.sherrySeq = G.turnSeq;
+          // 破壊するハイケイを指定（自分のもの・相手のもの両方から選べる）
+          let hkPick = null;
+          if (isHuman(k) && hkCands.length > 1){
+            const opts = hkCands.map(function(x){
+              return { label: "「" + x.h.name + "」を破壊する", sub: (x.k === k ? "自分のハイケイ" : "相手のハイケイ") + " Lv" + CARD[x.h.name].level + (x.h.uid === h.uid ? "（置かれたハイケイ）" : ""), img: x.h.name, hl: { side: x.k, uid: x.h.uid } };
+            });
+            const pi = await fxChoose("破壊するハイケイ", "戦場のハイケイ1つを指定する。", opts, k);
+            hkPick = hkCands[pi];
+          } else if (isHuman(k)){
+            hkPick = hkCands[0];
+          } else {
+            // CPUは相手のハイケイ（レベルが高いもの）を優先し、なければ自分のレベルが低いハイケイを指定する
+            const foeHk = hkCands.filter(function(x){ return x.k === foeK2; }).sort(function(a, b){ return CARD[b.h.name].level - CARD[a.h.name].level; });
+            const ownHk = hkCands.filter(function(x){ return x.k === k; }).sort(function(a, b){ return CARD[a.h.name].level - CARD[b.h.name].level; });
+            hkPick = foeHk[0] || ownHk[0];
+          }
+          let tp = null;
+          if (targets.length){
+            tp = targets.slice().sort(function(a, b){ return effPower(foeK2, b) - effPower(foeK2, a); })[0];
+            if (isHuman(k) && targets.length > 1){
+              const opts = targets.map(function(f){ return { label: "「" + f.name + "」を破壊する", sub: "パワー" + effPower(foeK2, f) }; });
+              const pi = await fxChoose("破壊する相手のイジン", "パワー5000以下の相手のイジン1体を選ぶ。", opts, k);
+              tp = targets[pi];
+            }
+          }
+          log("「メアリー・ゴドウィン・シェリー」の能力【執筆】！「" + hkPick.h.name + "」" + (tp ? "と「" + tp.name + "」" : "") + "を破壊する！");
+          const evs = [{ sideKey: hkPick.k, kind: "haikei", uid: hkPick.h.uid }];
+          if (tp) evs.push({ sideKey: foeK2, kind: "ijin", uid: tp.uid });
+          await processDestruction(evs);
           renderBattle();
           if (G.over) return;
         }
