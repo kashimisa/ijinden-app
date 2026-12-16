@@ -10630,6 +10630,7 @@ renderBattle();
       function maybeFxCallout(msg){
         if (typeof FXANN === "undefined" || !S.G || S.G.over || typeof msg !== "string") return;
         if (S.gameMode === "online" && NET.isGuest()) return; // ゲスト側はホストのコールアウトを再演するので二重に出さない
+        if (/の遺業【冥府発動】！/.test(msg)) return; // 冥府発動は明示の meifu コールアウトで効果文まで出すので重ねない
         const fxOv = $("overlay-fx");
         if (fxOv && fxOv.classList.contains("on")) return; // 効果の選択モーダルが開いている間は、その裏で出さない
         if (!/(「[^」]{1,24}」の(能力|効果|遺業)|^「[^」]{1,24}」[：！]|マホウ「[^」]{1,24}」を使った|^遺業【)/.test(msg)) return;
@@ -11575,7 +11576,10 @@ renderBattle();
         switch (kind){
           case "fukugen": return "遺業【復元】：このカードを魔力ゾーンに表向きで置ける（配置権は不要）。発動する？";
           case "maryokuka": return "遺業【魔力化】：このカードを魔力ゾーンに裏向きで置ける（配置権は不要）。発動する？";
-          case "meifu": return "遺業【冥府発動】：色・レベル・コストを無視して、このマホウの効果を発動できる。発動する？";
+          case "meifu": {
+            const meifuText = ((CARD[name] && CARD[name].text) || "").trim();
+            return "遺業【冥府発動】：色・レベル・コストを無視して、このマホウの効果を発動できる。" + (meifuText ? "\n効果：" + meifuText + "\n" : "") + "発動する？";
+          }
           case "draw": return "遺業：1ドローできる。発動する？";
           case "kodama": return "遺業【木霊】：自分の手札か墓地から、これより低いレベルのイジン1体を戦場に置ける。発動する？";
           case "tefuda": return "遺業：このカードを手札に戻せる。発動する？";
@@ -12043,8 +12047,11 @@ renderBattle();
             log("遺業【喪神】：「" + target.name + "」はアタッカーでなくなった！");
           }
         } else if (kind === "meifu"){
-          log(who + "の「" + inst.name + "」の遺業【冥府発動】！", sideKey === "P" ? "win" : "lose");
-          showCallout("meifu", "「" + inst.name + "」の遺業【冥府発動】");
+          const meifuText = ((CARD[inst.name] && CARD[inst.name].text) || "").replace(/\s*\n\s*/g, " ").trim();
+          log(who + "の「" + inst.name + "」の遺業【冥府発動】！" + (meifuText ? "効果：" + meifuText : ""), sideKey === "P" ? "win" : "lose");
+          let meifuSub = "「" + inst.name + "」の遺業【冥府発動】" + (meifuText ? "：" + meifuText : "");
+          if (meifuSub.length > 76) meifuSub = meifuSub.slice(0, 76) + "…"; // 全文は対戦ログに残す
+          showCallout("meifu", meifuSub);
           await resolveMahouEffect(sideKey, inst.name, inst, true);
         } else if (kind === "deckUD"){
           let toTop = true;
@@ -14231,6 +14238,12 @@ renderBattle();
           if (atkDies && !kanshinSave) hits.push({ sideKey: atkKey, kind: "ijin", uid: atk.uid, dmg: sum, dies: true });
           await damageReaction(hits);
           if (events.length && hasKwEff(atkKey, atk, "ドレイン")){ G.drainKilled = G.drainKilled || new Set(); deadBlockers.forEach(function(b){ G.drainKilled.add(b.uid); }); } // ドレイン：破壊した相手カードの遺業は発動しない
+          // ブロッカー側のドレイン：ドレイン持ちイジンにブロックされて破壊されたアタッカーの遺業も発動しない（ガーディアンのドレインは対象外、韓信で救済された場合は破壊されていないので対象外）
+          if (atkDies && !kanshinSave && blockers.some(function(b){
+            if (b.kind !== "ijin") return false;
+            const bf = DEF.field.find(function(f){ return f.uid === b.uid; });
+            return bf ? hasKwEff(defKey, bf, "ドレイン") : false;
+          })){ G.drainKilled = G.drainKilled || new Set(); G.drainKilled.add(atk.uid); }
           if (events.length) await processDestruction(events, true);
           // ガーディアンは破壊されて墓地に置かれた時点で初めて公開される（救済で墓地を離れた場合は公開しない）
           deadBlockers.forEach(function(b){
