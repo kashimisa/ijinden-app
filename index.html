@@ -4263,7 +4263,7 @@ renderBattle();
       async function shiwhekiPrompt(k){
         const G = S.G; if (!G || G.over) return;
         const sd = G[k];
-        if (sd.maryokuRights <= 0 || sd.shihekiSeq === G.turnSeq) return;
+        if ((sd.maryokuRights <= 0 && !(lewisCarrollActive(k) && sd.summonRights > 0)) || sd.shihekiSeq === G.turnSeq) return;
         if (!(sd.haikei.some(function(h){ return h.name === "地上の紫微垣" && !h.faceDown; }) || sd.grave.some(function(g){ return g.name === "地上の紫微垣"; }))) return;
         if (!sd.grave.some(function(g){ return g.name === "地上の紫微垣"; }) && haikeiDisabled(k)) return; // 黒田官兵衛：戦場の「地上の紫微垣」は能力すべてを失う
         const cands = sd.grave.filter(function(g){ return isMaryokuCard(CARD[g.name]); });
@@ -4273,11 +4273,12 @@ renderBattle();
         const pi = await fxChoose("「地上の紫微垣」の能力", "ターンに1回、マリョク配置で墓地のマリョクも選べる（表向きで置く場合のみ）。墓地から置く？", opts, k);
         if (pi >= cands.length) return;
         const gm = cands[pi];
+        const rightToSpend = await chooseRightToSpend(k, "maryoku");
         sd.shihekiSeq = G.turnSeq;
         sd.grave = sd.grave.filter(function(g){ return g.uid !== gm.uid; });
         const inst = { uid: gm.uid, name: gm.name, faceUp: true };
         sd.maryoku.push(inst);
-        sd.maryokuRights--;
+        spendRight(k, rightToSpend, "maryoku");
         log("「地上の紫微垣」の能力：墓地の「" + gm.name + "」を表向きで魔力ゾーンに置いた。");
         renderBattle();
         if (inst.faceUp) await fireOnMaryokuPlace(k, inst);
@@ -4603,7 +4604,7 @@ log("「雪舟」の能力：「" + pick.name + "」を山札の下に戻して�
 renderBattle();
 }},
       "法然": { st: "ok", legacy: "deckUD", note: "エンドフェイズの効果は newEndPhaseTriggers、墓地が空の間の「ウォッチャー」は hasKwEff で実装"},
-      "ルイス・キャロル": { st: "part", note: "イジン召喚権とマリョク配置権の使い替えは未実装"},
+      "ルイス・キャロル": { st: "ok", note: "イジン召喚権とマリョク配置権の使い替えは chooseRightToSpend／spendRight で実装（人間側は両方残っているとき選択、CPU側も対応）"},
       "ナポレオン・ボナパルト": { st: "ok", note: "「ウォッチャー」はキーワード実装。エンドフェイズに墓地から戦場へ置く効果は newEndPhaseTriggers で実装"},
       "BYマーブルストーン": { st: "kw", legacy: "fukugen"},
       "GYマーブルストーン": { st: "kw", legacy: "fukugen"},
@@ -5419,6 +5420,32 @@ renderBattle();
         const G = S.G; if (!G || !G[k]) return false;
         const inst = G[k].field.find(function(f){ return f.name === name && !f.faceDown; });
         return !!inst && !abilitiesLost(k, inst);
+      }
+      // ルイス・キャロル：自分の戦場にいる間、イジン召喚権とマリョク配置権を入れ替えて使える
+      // （「自分がイジン召喚をする際、イジン召喚権でなくマリョク配置権を使ってもよい。
+      //   自分がマリョク配置をする際、マリョク配置権でなくイジン召喚権を使ってもよい」）
+      function lewisCarrollActive(k){ return ijinActive(k, "ルイス・キャロル"); }
+      // 人間側：どちらの権利で払うか決める（両方残っているときだけ選ばせる。戻り値 "summon" / "maryoku"）
+      async function chooseRightToSpend(k, action){
+        const sd = S.G[k];
+        const normal = action === "summon" ? "summon" : "maryoku";
+        const alt = action === "summon" ? "maryoku" : "summon";
+        const hasNormal = (normal === "summon" ? sd.summonRights : sd.maryokuRights) > 0;
+        const hasAlt = lewisCarrollActive(k) && (alt === "summon" ? sd.summonRights : sd.maryokuRights) > 0;
+        if (!hasAlt) return normal;
+        if (!hasNormal) return alt;
+        const labelOf = function(r){ return r === "summon" ? "イジン召喚権" : "マリョク配置権"; };
+        const pi = await fxChoose("「ルイス・キャロル」の能力", (action === "summon" ? "イジン召喚" : "マリョク配置") + "に使う権利を選ぶ。", [
+          { label: labelOf(normal) + "を使う", sub: "通常どおり" },
+          { label: labelOf(alt) + "を使う", sub: "ルイス・キャロルの能力で入れ替える" }
+        ], k);
+        return pi === 1 ? alt : normal;
+      }
+      function spendRight(k, right, action){
+        const sd = S.G[k];
+        if (right === "summon") sd.summonRights--; else sd.maryokuRights--;
+        const normal = action === "summon" ? "summon" : "maryoku";
+        if (right !== normal) log("「ルイス・キャロル」の能力：" + (action === "summon" ? "イジン召喚" : "マリョク配置") + "に" + (right === "summon" ? "イジン召喚権" : "マリョク配置権") + "を使った。");
       }
       // 始皇帝／ジャン・カルヴァン／裴松之：「執筆」は発動しない（裴松之自身の「執筆」は発動する）
       function shuppitsuBlocked(){
@@ -13315,7 +13342,12 @@ renderBattle();
         // 1) maryoku placement（配置権の回数まで）
         //    マリョク種別のカードを持っているときは必ず表向きで置く（レベルの高い順・ピラー系は最後）。
         //    裏向き配置はレベル確保のため（数ターンで届く見込みがあるとき。達人は序盤の積み増しもする）。
-        while (C.maryokuRights > 0 && C.hand.length && C.noHandSeq !== G.turnSeq){ // スロース：手札を使用できない間は配置しない
+        while ((C.maryokuRights > 0 || (lewisCarrollActive("C") && C.summonRights > 0 && !C.hand.some(function(h){ return CARD[h.name].type === "I" && canUseCard(C, CARD[h.name]).ok; }))) && C.hand.length && C.noHandSeq !== G.turnSeq){ // スロース：手札を使用できない間は配置しない。ルイス・キャロルがいる間は、召喚できるイジンがいなければイジン召喚権でもマリョク配置できる
+          // ルイス・キャロル：残りの権利すべてをイジン召喚に回せるなら、マリョク配置より召喚を優先する
+          if (lewisCarrollActive("C")){
+            const summonableN = C.hand.filter(function(h){ return CARD[h.name].type === "I" && canUseCard(C, CARD[h.name]).ok; }).length;
+            if (summonableN > 0 && summonableN >= C.maryokuRights + C.summonRights) break;
+          }
           if (S.cpuLevel === "novice" && Math.random() < 0.15) break; // 見習い：たまに配置自体を忘れる
           // 地上の紫微垣：ターン1回、墓地のマリョクを表向きで置ける
           if (C.shihekiSeq !== G.turnSeq && (C.haikei.some(function(h){ return h.name === "地上の紫微垣" && !h.faceDown; }) || C.grave.some(function(g){ return g.name === "地上の紫微垣"; })) && (C.grave.some(function(g){ return g.name === "地上の紫微垣"; }) || !haikeiDisabled("C"))){ // 黒田官兵衛：戦場の「地上の紫微垣」は能力すべてを失う（人間側 shiwhekiPrompt と同じ判定。墓地にある場合は戦場の能力ではないので対象外）
@@ -13325,7 +13357,7 @@ renderBattle();
               C.grave = C.grave.filter(function(g){ return g.uid !== gm.uid; });
               const instG = { uid: gm.uid, name: gm.name, faceUp: true };
               C.maryoku.push(instG);
-              C.maryokuRights--;
+              spendRight("C", C.maryokuRights > 0 ? "maryoku" : "summon", "maryoku");
               log("CPUは「地上の紫微垣」の能力で、墓地の「" + gm.name + "」を表向きで魔力ゾーンに置いた。");
               setTicker("CPUが墓地からマリョクを表向きで置いた");
               showCallout("maryoku");
@@ -13504,7 +13536,7 @@ renderBattle();
           }
           const inst = { uid: card.uid, name: card.name, faceUp: faceUp };
           C.maryoku.push(inst);
-          C.maryokuRights--;
+          spendRight("C", C.maryokuRights > 0 ? "maryoku" : "summon", "maryoku");
           log("CPUは「"+card.name+"」を魔力ゾーンに"+(faceUp?"表向きで":"裏向きで")+"置いた。");
           // ティッカーには公開情報だけ：裏向きで置いたカードの名前は出さない
           if (faceUp) setTicker("CPUが「" + card.name + "」を魔力ゾーンに表向きで置いた");
@@ -13573,7 +13605,7 @@ renderBattle();
           // いる間にハイケイを置くとドローと引き換えにバトルできなくなるため、
           // アタッカーがいるターンはハイケイ配置自体を温存する。
           const hasHaikeiUsable = C.hand.some(function(h){ return isHaikeiCard(CARD[h.name]) && canUseCard(C, CARD[h.name]).ok; });
-          const shippitsuSummonable = C.summonRights > 0 && C.hand.some(function(h){
+          const shippitsuSummonable = (C.summonRights > 0 || (lewisCarrollActive("C") && C.maryokuRights > 0)) && C.hand.some(function(h){
             return CARD[h.name].type === "I" && hasKeyword(h.name, "執筆")
               && h.name !== "ハリエット・ビーチャー・ストウ" && canUseCard(C, CARD[h.name]).ok;
           });
@@ -13737,7 +13769,7 @@ renderBattle();
             if (c.type !== "I") return;
             if (!canUseCard(C, c).ok) return;
             const fr = freeSummonFor("C", c);
-            if (C.summonRights <= 0 && !fr) return;
+            if (C.summonRights <= 0 && !(lewisCarrollActive("C") && C.maryokuRights > 0) && !fr) return;
             usable.push({ h: h, fr: fr });
           });
           if (!usable.length) break;
@@ -13863,7 +13895,7 @@ renderBattle();
           C.hand = C.hand.filter(function(h){ return h.uid !== cand.uid; });
           const ni = { uid: cand.uid, name: cand.name, sleeping: false, summonedTurn: G.round };
           C.field.push(ni);
-          if (!candFree) C.summonRights--;
+          if (!candFree) spendRight("C", C.summonRights > 0 ? "summon" : "maryoku", "summon");
           log("CPUは「"+cand.name+"」（パワー"+effPower("C", ni)+"）を召喚した。");
           setTicker("CPUが「" + cand.name + "」を戦場に出した");
           // 「即応」コールアウトは召喚時には出さない（即応で攻撃宣言したときにだけ出す）
@@ -15432,8 +15464,8 @@ renderBattle();
       async function playerPlaceMaryoku(uid){
         if (S.gameMode === "online" && NET.isGuest()){ NET.sendAct("placeMaryoku", uid); return; }
         const G = S.G, k = G.turn, P = G[k];
-        const idx = P.hand.findIndex(function(h){ return h.uid === uid; });
-        if (idx < 0 || P.maryokuRights <= 0) return;
+        let idx = P.hand.findIndex(function(h){ return h.uid === uid; });
+        if (idx < 0 || (P.maryokuRights <= 0 && !(lewisCarrollActive(k) && P.summonRights > 0))) return;
         if (P.noHandSeq === G.turnSeq){ log("「スロース」の効果で、このターンは手札を使用できない。", "sys"); return; }
         const card = P.hand[idx];
         const faceUp = isMaryokuCard(CARD[card.name]) && !isSetMaryoku(card.name); // 遁甲式は裏向きで置く（表にして発動する効果のため）
@@ -15442,10 +15474,13 @@ renderBattle();
           log("「エカチェリーナ2世」の効果で、魔力ゾーンに3つ以上ある間は表向きでマリョク配置できない。", "sys");
           return;
         }
+        const rightToSpend = await chooseRightToSpend(k, "maryoku");
+        idx = P.hand.findIndex(function(h){ return h.uid === uid; });
+        if (idx < 0) return;
         P.hand.splice(idx,1);
         const inst = { uid: card.uid, name: card.name, faceUp: faceUp };
         P.maryoku.push(inst);
-        P.maryokuRights--; G.selHandUid = null;
+        spendRight(k, rightToSpend, "maryoku"); G.selHandUid = null;
         log("「"+card.name+"」を魔力ゾーンに"+(faceUp?"表向きで":"裏向きで")+"置いた。");
         renderBattle();
         if (faceUp) await fireOnMaryokuPlace(k, inst);
@@ -15459,7 +15494,7 @@ renderBattle();
         if (idx < 0) return;
         if (P.noHandSeq === G.turnSeq){ log("「スロース」の効果で、このターンは手札を使用できない。", "sys"); return; }
         const freeS = freeSummonFor(k, CARD[P.hand[idx].name]);
-        if (P.summonRights <= 0 && !freeS) return;
+        if (P.summonRights <= 0 && !(lewisCarrollActive(k) && P.maryokuRights > 0) && !freeS) return;
         // 召喚時のレベル低下：葛飾応為（手札のハイケイを墓地に置く）／劉備（自分のイジンを3体まで寝かせる）
         {
           const use0 = canUseCard(P, CARD[P.hand[idx].name]);
@@ -15500,11 +15535,12 @@ renderBattle();
           }
           if (deficit > 0 && !freeS){ log("魔力レベルが足りないため、召喚できなかった。", "sys"); renderBattle(); return; }
         }
+        const rightToSpend = freeS ? null : await chooseRightToSpend(k, "summon");
         const card = P.hand.splice(P.hand.findIndex(function(h){ return h.uid === uid; }),1)[0];
         if (!card) return;
         const ni = { uid: card.uid, name: card.name, sleeping: false, summonedTurn: G.round };
         P.field.push(ni);
-        if (!freeS) P.summonRights--;
+        if (!freeS) spendRight(k, rightToSpend, "summon");
         G.selHandUid = null;
         log("「"+card.name+"」（パワー"+effPower(k, ni)+"）を召喚した。" + (((FX[card.name] && FX[card.name].sokkou) || hasKwEff(k, ni, "即応")) ? "即応：このターンから攻撃できる。" : "このターンは攻撃できない。"));
         // 「即応」コールアウトは召喚時には出さない（即応で攻撃宣言したときにだけ出す）
@@ -16875,7 +16911,7 @@ renderBattle();
         const use = canUseCard(P, c);
         const useWhy = !use.colorOk ? "同じ色の表向きマリョクが魔力ゾーンに無い。" : ("魔力レベルが足りない（現在 "+use.levelSum+" / 必要 "+use.needLevel+"）。");
         // maryoku placement: any hand card
-        addBtn("マリョクに置く", function(){ playerPlaceMaryoku(h.uid); }, P.maryokuRights > 0, "", P.maryokuRights <= 0 ? "マリョク配置権は1ターンに1回だけ。" : "");
+        addBtn("マリョクに置く", function(){ playerPlaceMaryoku(h.uid); }, P.maryokuRights > 0 || (lewisCarrollActive(G.turn) && P.summonRights > 0), "", (P.maryokuRights <= 0 && !(lewisCarrollActive(G.turn) && P.summonRights > 0)) ? "マリョク配置権は1ターンに1回だけ。" : "");
         if (c.type === "I"){
           // 葛飾応為（手札のハイケイを墓地に置く）／劉備（自分のイジンを寝かせる）でレベル不足を補える場合は召喚ボタンを有効にする
           const deficit = Math.max(0, use.needLevel - use.levelSum);
@@ -16884,8 +16920,8 @@ renderBattle();
             if (c.name === "葛飾応為" && P.hand.filter(function(x){ return x.uid !== h.uid && isHaikeiCard(CARD[x.name]); }).length >= deficit) coverable = true;
             if (P.field.some(function(f){ return f.name === "劉備" && !f.faceDown; }) && Math.min(3, P.field.filter(function(f){ return !f.sleeping; }).length) >= deficit) coverable = true;
           }
-          addBtn("召喚する", function(){ playerSummon(h.uid); }, (P.summonRights > 0 || freeSummonFor(G.turn, c)) && (use.ok || coverable), "go",
-            (P.summonRights <= 0 && !freeSummonFor(G.turn, c)) ? "イジン召喚権は1ターンに1回だけ。" : useWhy);
+          addBtn("召喚する", function(){ playerSummon(h.uid); }, (P.summonRights > 0 || (lewisCarrollActive(G.turn) && P.maryokuRights > 0) || freeSummonFor(G.turn, c)) && (use.ok || coverable), "go",
+            (P.summonRights <= 0 && !(lewisCarrollActive(G.turn) && P.maryokuRights > 0) && !freeSummonFor(G.turn, c)) ? "イジン召喚権は1ターンに1回だけ。" : useWhy);
         } else if (isHaikeiCard(c)){
           addBtn("配置する", function(){ playerPlaceHaikei(h.uid); }, use.ok && !socratesBlocked(G.turn), "go",
             socratesBlocked(G.turn) ? "「ソクラテス」の効果で、このターンはもうマホウ・ハイケイを使えない。" : useWhy);
