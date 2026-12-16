@@ -4217,7 +4217,7 @@ renderBattle();
       async function checkMilledLegacies(){
         const G = S.G; if (!G || G.over) return;
         const rec = G.milledRecent || []; G.milledRecent = [];
-        if (!rec.length || abilitiesBlocked()) return;
+        if (!rec.length) return; // ピラーで一律には止めない（遺業そのものは墓地の能力。下の四面楚歌／張角の緩和だけ戦場の能力として判定する）
         for (const r of rec){
           if (G.over) return;
           const owner = G[r.sideKey];
@@ -4240,6 +4240,9 @@ renderBattle();
           // 張角：ターンに1回、自分の「冥府発動」の遺業能力は、戦場でない場所から墓地に置かれたときでも発動する
           const chokaku = kind === "meifu" && owner.field.some(function(f){ return f.name === "張角" && !f.faceDown; }) && owner.chokakuSeq !== G.turnSeq;
           if (!hasShimen && !chokaku) continue;
+          // 四面楚歌（戦場のハイケイ）／張角（戦場のイジン）による緩和は戦場の能力なので、ピラー表向きでは発動できない
+          // （グリード自身の遺業は墓地の能力なので上の分岐で処理済みで、ピラーでも発動できる）
+          if (abilitiesBlocked()) continue;
           if (hasShimen && !chokaku && G.turn === r.sideKey) continue; // 四面楚歌は相手のターン中のミルだけが対象
           if (!owner.grave.some(function(g){ return g.uid === r.uid; })) continue;
           if (graveAbilitiesLost(r.sideKey)) continue; // モーツァルト：相手の墓地のカードは能力すべてを失う
@@ -4251,7 +4254,7 @@ renderBattle();
           } else if (kind === "meifu") {
             use = cpuMeifuDecision(r.sideKey, { uid: r.uid, name: r.name });
           } else {
-            use = (kind === "fukugen" || kind === "draw" || kind === "kodama" || kind === "tefuda" || kind === "soshin" || kind === "deckUD");
+            use = (kind === "fukugen" || kind === "maryokuka" || kind === "draw" || kind === "kodama" || kind === "tefuda" || kind === "soshin" || kind === "deckUD");
           }
           if (use){ if (chokaku && !hasShimen) owner.chokakuSeq = G.turnSeq; await activateLegacy(r.sideKey, { uid: r.uid, name: r.name }, kind); renderBattle(); }
         }
@@ -11021,10 +11024,21 @@ renderBattle();
         const fx = FX[f.name];
         return !!((fx && fx.sokkou) || hasKwEff(sideKey, f, "即応")); // 即応
       }
-      // 太白のピラー：表向きで魔力ゾーンにある間、両者は戦場と魔力ゾーンの能力を発動できない
+      // ピラー（太白／熒惑／辰星／歳星／鎮星）：表向きで魔力ゾーンにある間、両者は戦場と魔力ゾーンの能力を発動できない
+      // （遺業能力は墓地のカードの能力であり戦場・魔力ゾーンの能力ではないため、ピラーでは発動を止めない）
+      function activePillarNames(){
+        const G = S.G; if (!G) return [];
+        const names = [];
+        ["P","C"].forEach(function(k){ G[k].maryoku.forEach(function(m){ if (m.faceUp && (m.name === "太白のピラー" || m.name === "熒惑のピラー" || m.name === "鎮星のピラー" || m.name === "辰星のピラー" || m.name === "歳星のピラー") && names.indexOf(m.name) < 0) names.push(m.name); }); });
+        return names;
+      }
+      // ログ表示用：実際に表向きになっているピラーの名前（複数ある場合はすべて）
+      function pillarLabel(){
+        const names = activePillarNames();
+        return names.length ? names.map(function(n){ return "「" + n + "」"; }).join("") : "「ピラー」";
+      }
       function abilitiesBlocked(){
-        const G = S.G; if (!G) return false;
-        return ["P","C"].some(function(k){ return G[k].maryoku.some(function(m){ return m.faceUp && (m.name === "太白のピラー" || m.name === "熒惑のピラー" || m.name === "鎮星のピラー" || m.name === "辰星のピラー" || m.name === "歳星のピラー"); }); });
+        return activePillarNames().length > 0;
       }
       function mahouBlocked(sideKey){
         return S.G[sideKey].maryoku.some(function(m){ return m.faceUp && (m.name === "太白のピラー" || m.name === "熒惑のピラー" || m.name === "鎮星のピラー" || m.name === "辰星のピラー" || m.name === "歳星のピラー"); });
@@ -11462,7 +11476,8 @@ renderBattle();
         log(whoName(sideKey) + "は手札から " + names.join("、") + " を墓地に置いた。");
         renderBattle();
         // 払暁の城壁：手札から墓地に置かれた自分の「冥府発動」遺業も発動できる（ターンに1回）
-        if (!abilitiesBlocked() && side.hakkyoSeq !== G.turnSeq && ((side.haikei.some(function(h){ return h.name === "払暁の城壁" && !h.faceDown; }) && !haikeiDisabled(sideKey)) || side.grave.some(function(g){ return g.name === "払暁の城壁"; }))){
+        // （戦場か墓地で効果を発揮する。墓地にある場合は墓地の能力なのでピラーでも発動でき、戦場のハイケイのみの場合はピラーで発動できない）
+        if (side.hakkyoSeq !== G.turnSeq && (side.grave.some(function(g){ return g.name === "払暁の城壁"; }) || (!abilitiesBlocked() && side.haikei.some(function(h){ return h.name === "払暁の城壁" && !h.faceDown; }) && !haikeiDisabled(sideKey)))){
           for (const c of dropped){
             if (side.hakkyoSeq === G.turnSeq) break;
             if (legacyKind(c.name) !== "meifu") continue;
@@ -11479,7 +11494,8 @@ renderBattle();
           }
         }
         // エンビー：手札から墓地に置かれたときにも発動する（相手の手札の方が多い分ドローし、このターン「バトルを開始できない」を得る）
-        if (!abilitiesBlocked()){
+        // （遺業そのものは墓地の能力なので、ピラー表向きでも発動できる）
+        {
           for (const c of dropped){
             if (c.name !== "エンビー") continue;
             if (!side.grave.some(function(g){ return g.uid === c.uid; })) continue;
@@ -11841,7 +11857,7 @@ renderBattle();
         destroyed.slice().forEach(function(d){
           if (d.kind === "ijin") equipsOf(d.sideKey, d.inst).slice().forEach(function(e){ returnEquipToZone(d.sideKey, e.uid); });
         });
-        // 遺業能力（戦場→墓地のとき任意発動。ガーディアンとして破壊された場合も可）
+        // 遺業能力（戦場→墓地のとき任意発動。ガーディアンとして破壊された場合も可。墓地の能力なのでピラー表向きでも発動できる）
         for (const d of destroyed.slice()){
           const ownerSide = G[d.sideKey];
           if (!ownerSide.grave.some(function(g){ return g.uid === d.inst.uid; })) continue;
@@ -11851,7 +11867,6 @@ renderBattle();
           if (G.noLegacyKilled && G.noLegacyKilled.has(d.inst.uid)){ log("「ラース」の効果で「" + d.inst.name + "」の遺業能力は発動しない。", "sys"); continue; }
           const ariKey = foeKeyOf(d.sideKey);
           if (kind !== "meifu" && G.turn === ariKey && G[ariKey].field.some(function(f){ return f.name === "アリストテレス"; })){ log("「アリストテレス」の効果で「" + d.inst.name + "」の遺業能力は発動しない。", "sys"); continue; }
-          if (blocked){ log("太白のピラーの効果で「" + d.inst.name + "」の遺業能力は発動できない。", "sys"); continue; }
           if (graveAbilitiesLost(d.sideKey)){ log("「ヴォルフガング・アマデウス・モーツァルト」の効果で、" + whoName(d.sideKey) + "の墓地のカードは能力すべてを失っているため、「" + d.inst.name + "」の遺業能力は発動しない。", "sys"); continue; }
           if (kind !== "meifu" && rikyuOnField()){ log("「森閑たる離宮」の効果で、「" + d.inst.name + "」の遺業能力（冥府発動以外）は発動しない。", "sys"); continue; }
           if (kind !== "meifu" && ownerSide.noLegacySeq === G.turnSeq){ log("「サンダーボルト」の効果で、「" + d.inst.name + "」の遺業能力（冥府発動以外）はこのターン発動しない。", "sys"); continue; }
@@ -11864,7 +11879,7 @@ renderBattle();
           } else if (kind === "hankon") {
             use = (ownerSide.guardians.length > 0 || (ownerSide.haikei.some(function(h){ return h.name === "籠城戦" && !h.faceDown; }) && !haikeiDisabled(d.sideKey))) && ownerSide.field.length < 7; // 反魂：ガーディアンを戻して戦場に置く（籠城戦で代用可）
           } else {
-            use = (kind === "fukugen" || kind === "draw" || kind === "kodama" || kind === "tefuda" || kind === "soshin" || kind === "deckUD"); // CPUは自動解決できる遺業だけ使う
+            use = (kind === "fukugen" || kind === "maryokuka" || kind === "draw" || kind === "kodama" || kind === "tefuda" || kind === "soshin" || kind === "deckUD"); // CPUは自動解決できる遺業だけ使う（魔力化も含む）
           }
           if (use){
             await activateLegacy(d.sideKey, d.inst, kind); // 足利義教の1ドローは activateLegacy 側で共通処理（自分の墓地の遺業のみ・ターン1回まで）
@@ -12102,9 +12117,9 @@ renderBattle();
         const f2 = FX2[inst.name] || FX3[inst.name] || FX4[inst.name] || FX5[inst.name] || FX6[inst.name];
         if ((!fx || !fx.onSummon) && !(f2 && f2.onSummon)) return;
         if (abilitiesBlocked()){
-          log("太白のピラーの効果で「" + inst.name + "」の能力は発動できない。", "sys");
+          log(pillarLabel() + "の効果で「" + inst.name + "」の能力は発動できない。", "sys");
           // ログは画面に表示されないため、封じられた理由をその場で見える形で知らせる
-          if (isHuman(sideKey)) await fxInfo("「" + inst.name + "」の能力は発動できない", "表向きの「太白のピラー」の効果で、戦場と魔力ゾーンの能力は発動できない。そのため「" + inst.name + "」の能力（ドローなど）は発動しなかった。ピラーは持ち主のターン開始時に裏向きになる。", sideKey);
+          if (isHuman(sideKey)) await fxInfo("「" + inst.name + "」の能力は発動できない", "表向きの" + pillarLabel() + "の効果で、戦場と魔力ゾーンの能力は発動できない。そのため「" + inst.name + "」の能力（ドローなど）は発動しなかった。ピラーは持ち主のターン開始時に裏向きになる。", sideKey);
           return;
         }
         if (abilitiesLost(sideKey, inst)){ log("「" + inst.name + "」は能力すべてを失っているため、能力は発動しない。", "sys"); return; }
@@ -12916,7 +12931,7 @@ renderBattle();
         const G = S.G, side = G[sideKey];
         const copies = side.haikei.filter(function(h){ return h.name === "浪士集う長屋"; }).length;
         if (!copies || G.over) return;
-        if (abilitiesBlocked()){ if (isHuman(sideKey)) log("太白のピラーの効果で「浪士集う長屋」の能力は発動できない。", "sys"); return; }
+        if (abilitiesBlocked()){ if (isHuman(sideKey)) log(pillarLabel() + "の効果で「浪士集う長屋」の能力は発動できない。", "sys"); return; }
         if (haikeiDisabled(sideKey)){ if (isHuman(sideKey)) log("「黒田官兵衛」の効果で、「浪士集う長屋」は能力すべてを失っているため発動できない。", "sys"); return; }
         const who = whoName(sideKey);
         for (let c = 0; c < copies; c++){
@@ -12972,7 +12987,7 @@ renderBattle();
         if (isNagaya){
           if (sideKey !== G.turn) body += "\n状態：今は" + whoName(G.turn) + "のターンだから発動しない。持ち主のメインフェイズ開始時に発動する。";
           else if (!isHuman(G.turn) || (S.gameMode === "2p" && G.viewer !== G.turn)) body += "\n状態：今は発動できるタイミングじゃない。";
-          else if (abilitiesBlocked()) body += "\n状態：太白のピラーの効果で、今は能力を発動できない。";
+          else if (abilitiesBlocked()) body += "\n状態：" + pillarLabel() + "の効果で、今は能力を発動できない。";
           else if (h.placedTurnSeq === G.turnSeq && side.nagayaResolvedSeq === G.turnSeq) body += "\n状態：この長屋は今のメインフェイズが始まった後に場に出たから、このターンでは発動しない（開始時はまだ場に無かった）。次の自分のメインフェイズ開始時に発動する。";
           else if (side.nagayaResolvedSeq === G.turnSeq) body += "\n状態：このターンのメインフェイズ開始時の確認はもう終わっている。次は次の自分のターンのメインフェイズ開始時に、自動で確認が出る。";
           else if (G.mode === "main" && (side.nagayaAtStart || 0) > 0){ canActivate = true; body += "\n状態：今が発動できるタイミングだ。下のボタンから発動できる。"; }
@@ -13008,9 +13023,9 @@ renderBattle();
         const G = S.G;
         if (G.over) return;
         if (abilitiesBlocked()){
-          log("太白のピラーの効果で「岡田以蔵」の能力は発動できない。", "sys");
+          log(pillarLabel() + "の効果で「岡田以蔵」の能力は発動できない。", "sys");
           // ログだけだと気づけないため、封じられた理由をその場でモーダルでも知らせる
-          if (isHuman(sideKey)) await fxInfo("「岡田以蔵」の能力は発動できない", "表向きの「太白のピラー」の効果で、戦場と魔力ゾーンの能力は発動できない。そのため、パワー6000以上の以蔵が寝ても破壊能力は発動しなかった。ピラーは持ち主のターン開始時に裏向きになる。", sideKey);
+          if (isHuman(sideKey)) await fxInfo("「岡田以蔵」の能力は発動できない", "表向きの" + pillarLabel() + "の効果で、戦場と魔力ゾーンの能力は発動できない。そのため、パワー6000以上の以蔵が寝ても破壊能力は発動しなかった。ピラーは持ち主のターン開始時に裏向きになる。", sideKey);
           return;
         }
         if (abilitiesLost(sideKey, izo)){ log("「岡田以蔵」は能力すべてを失っているため、寝たときの能力は発動しない。", "sys"); return; }
@@ -16533,7 +16548,7 @@ renderBattle();
             if (deadNames.length) html += "<br>破壊される受け側：" + deadNames.join("・");
           }
           if (abilitiesBlocked() && DEF.maryoku.some(function(m){ if (m.faceUp || !CARD[m.name] || CARD[m.name].type !== "I") return false; const sr = FX[m.name] || FX2[m.name] || FX3[m.name] || FX4[m.name] || FX5[m.name] || FX6[m.name]; return !!(sr && sr.stand); }))
-            html += "<br>※太白のピラーの効果でスタンド不可";
+            html += "<br>※" + pillarLabel() + "の効果でスタンド不可";
           status.innerHTML = html;
         } else {
           status.textContent = "上のアタッカーをタップして、対応する攻撃を選ぶ。";
