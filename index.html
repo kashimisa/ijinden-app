@@ -371,8 +371,17 @@
       #box-player .mini.attacker{ translate:0 -7px; }
       .mini.blocking{ box-shadow:0 0 0 2.5px var(--good); border-color:var(--good); }
       .mini .blk-badge{ position:absolute; top:-7px; right:-6px; background:var(--good); color:#fff; font-size:.55rem; font-weight:900; border-radius:999px; padding:2px 6px; z-index:2; }
-      .mini .lost-badge{ position:absolute; bottom:-7px; left:-6px; background:#3d3d4d; color:#fff; font-size:.55rem; font-weight:900; border-radius:999px; padding:2px 6px; z-index:2; border:1px solid rgba(255,255,255,.65); }
+      .mini .lost-badge{ position:absolute; bottom:-7px; left:-6px; background:#3d3d4d; color:#fff; font-size:.55rem; font-weight:900; border-radius:999px; padding:2px 6px; z-index:2; border:1px solid rgba(255,255,255,.65); pointer-events:none; }
       .mini.lost{ filter:saturate(.45) brightness(.94); }
+      /* 能力喪失バッジは左下に付き、同じ左下のパワーチップ（bottom:0）を覆って
+         パワーが読めなくなっていた。装備中（.has-eq）と同じくチップをバッジの
+         真上に逃がす。バッジは高さ約18px・bottom:-7px なので上端は下端から
+         約11px、チップは bottom:13px で確実に上に来る。装備中は既に
+         bottom:34px（装備ピルの上）なので対象から外す */
+      .mini.lost:not(.has-eq) .pow-chip{ bottom:13px; border-radius:0 6px 6px 0; }
+      /* 画像なし表示（テキスト描画）ではパワー行が下端に来るので、バッジに
+         被らないよう下に余白を確保する（装備中は既に34px確保済み） */
+      .mini.lost:not(.has-img):not(.has-eq){ padding-bottom:18px; }
       .mini .atk-badge{ position:absolute; top:-7px; left:-6px; background:#d9ab3c; color:#2a1e00; font-size:.55rem; font-weight:900; border-radius:999px; padding:2px 6px; z-index:2; border:1px solid #fff3cf; }
       .mini .slp-badge{ position:absolute; top:-7px; left:-6px; background:#5a6274; color:#fff; font-size:.55rem; font-weight:900; border-radius:999px; padding:2px 6px; z-index:2; }
       .mini.back{
